@@ -42,7 +42,7 @@
   (is (equal :fixnum (infer-type '(1 2 3)))))
 
 (test type-inference/mixed-integer
-  (is (equal :integer (infer-type '(1 2 10000000000)))))
+  (is (equal :integer (infer-type '(1 2 10000000000))))) ;; :fixnum ?? 
 
 (test type-inference/double
   (is (equal  :double-float (infer-type '(1.0d0 2.0d0)))))
@@ -63,7 +63,7 @@
   (is (equal  :boolean (infer-type '(t nil)))))
 
 (test type-inference/object
-  (is (equal  :object (infer-type '(1 "x")))))
+  (is (equal  :object (infer-type '(1 "x"))))) ;; :string ??
 
 (test type-inference/ignores-na
   (is (equal  :fixnum (infer-type '(1 nil 3)))))
