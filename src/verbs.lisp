@@ -228,22 +228,22 @@ may be:
   (let ((names (df-names df)))
     ;; Normalise each target to a list of columns aligned with DF's names.
     (let ((targets
-           (mapcar #'(lambda (t)
-                       (etypecase t
-                         (data-frame (df-columns t))
+           (mapcar #'(lambda (tgt)
+                       (etypecase tgt
+                         (data-frame (df-columns tgt))
                          (list
                           (mapcar #'(lambda (col i)
                                       (if (typep col 'column)
                                           col
                                           (make-column (nth i names) col)))
                                   t
-                                  (iota (length t))))))
+                                  (iota (length tgt))))))
                    more)))
       (make-data-frame
-       (mapcar #'(lambda (i)
+       (mapcar #'(lambda (idx)
                    (concatenate-columns
-                    (append (list (df-column df (nth i names)))
-                            (mapcar #'(lambda (tcols) (nth i tcols))
+                    (append (list (df-column df (nth idx names)))
+                            (mapcar #'(lambda (tcols) (nth idx tcols))
                                     targets))
                     names))
                (iota (length names)))))))
@@ -279,17 +279,17 @@ column of length equal to their total length, preserving NAs."
 sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons."
   (dolist (spec cols)
     (let ((new-col
-           (etypecase spec
-             (column spec)
-             (cons
-              (make-column (car spec) (cdr spec)))
-             (sequence
-              (make-column (intern (format nil "COL-~A"
-                                           (1+ (length (df-columns df))))
-                                  spec)))))
-      (setf (df-columns df)
-            (append (df-columns df) (list new-col)))))
-  (make-data-frame (df-columns df)))
+            (etypecase spec
+              (column spec)
+              (cons
+               (make-column (car spec) (cdr spec)))
+              (sequence
+               (make-column (intern (format nil "COL-~A"
+                                            (1+ (length (df-columns df))))
+                                    spec))))))
+	  (setf (df-columns df)
+		(append (df-columns df) (list new-col)))))
+    (make-data-frame (df-columns df)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Grouping and aggregation
@@ -383,46 +383,46 @@ aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
          (key-syms (grouping-keys g))
          (group-list (grouping-groups g))
          (target-cols
-          (if columns-p
-              (mapcar #'(lambda (c) (df-column df c)) columns)
-              (remove-if-not
-               #'(lambda (col)
-                  (and (numeric-p-type (col-type col))
-                       (not (member (col-name col) key-syms :test #'eq))))
-               df-cols)))
+           (if columns-p
+               (mapcar #'(lambda (c) (df-column df c)) columns)
+               (remove-if-not
+		#'(lambda (col)
+                    (and (numeric-p-type (col-type col))
+			 (not (member (col-name col) key-syms :test #'eq))))
+		df-cols)))
          (fun-fn
-          (lambda (col)
-            (let ((f (if (hash-table-p fun)
-                         (gethash (col-name col) fun)
-                         fun)))
-              (if (functionp f)
-                  f
-                  (or (gethash f *aggregations*)
-                      (error "Unknown aggregation: ~A" f)))))))
+           (lambda (col)
+             (let ((f (if (hash-table-p fun)
+                          (gethash (col-name col) fun)
+                          fun)))
+               (if (functionp f)
+                   f
+                   (or (gethash f *aggregations*)
+                       (error "Unknown aggregation: ~A" f)))))))
     (let* ((key-cols
-            (mapcar #'(lambda (k)
-                        (let ((col (df-column df k)))
-                          (make-column
-                           (col-name col)
-                           (mapcar #'(lambda (grp)
-                                       (elt (car grp)
-                                            (position (col-name col)
-                                                      key-syms))))
-                                   group-list))))
-                 key-syms))
-          (agg-cols
-           (mapcar #'(lambda (tcol)
-                       (let ((f (funcall fun-fn tcol)))
-                         (make-column
-                          (intern (format nil "~A-~A" (col-name tcol)
-                                         (if (functionp f) "FN" (fun-name f))))
-                          (mapcar #'(lambda (grp)
-                                      (funcall f
-                                               (mapcar #'(lambda (i)
-                                                           (col-ref tcol i))
-                                                       (cdr grp))))
-                                  group-list))))
-                 target-cols)))
+             (mapcar #'(lambda (k)
+                         (let ((col (df-column df k)))
+                           (make-column
+                            (col-name col)
+                            (mapcar #'(lambda (grp)
+					(elt (car grp)
+                                             (position (col-name col)
+                                                       key-syms))))
+                            group-list))))
+             key-syms)
+           (agg-cols
+             (mapcar #'(lambda (tcol)
+			 (let ((f (funcall fun-fn tcol)))
+                           (make-column
+                            (intern (format nil "~A-~A" (col-name tcol)
+                                            (if (functionp f) "FN" (fun-name f))))
+                            (mapcar #'(lambda (grp)
+					(funcall f
+						 (mapcar #'(lambda (i)
+                                                             (col-ref tcol i))
+							 (cdr grp))))
+                                    group-list))))
+                     target-cols)))
       (make-data-frame (append key-cols agg-cols)))))
 
 (defun fun-name (f)
