@@ -371,6 +371,7 @@ none."
   (member type '(:fixnum :integer :single-float :double-float :float)
           :test 'equal))
 
+#+NIL
 (defun aggregate (df keys &key (fun :mean) (columns nil columns-p))
   "Aggregate DF by KEY columns. FUN is an aggregation keyword (:count :sum
 :mean :min :max), a function, or a hash table mapping target column names to
@@ -398,32 +399,32 @@ aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
                (if (functionp f)
                    f
                    (or (gethash f *aggregations*)
-                       (error "Unknown aggregation: ~A" f)))))))
-    (let* ((key-cols
-             (mapcar #'(lambda (k)
-                         (let ((col (df-column df k)))
-                           (make-column
-                            (col-name col)
-                            (mapcar #'(lambda (grp)
-					(elt (car grp)
-                                             (position (col-name col)
-                                                       key-syms))))
-                            group-list))))
-             key-syms)
-           (agg-cols
-             (mapcar #'(lambda (tcol)
-			 (let ((f (funcall fun-fn tcol)))
-                           (make-column
-                            (intern (format nil "~A-~A" (col-name tcol)
-                                            (if (functionp f) "FN" (fun-name f))))
-                            (mapcar #'(lambda (grp)
-					(funcall f
-						 (mapcar #'(lambda (i)
-                                                             (col-ref tcol i))
-							 (cdr grp))))
-                                    group-list))))
-                     target-cols)))
-      (make-data-frame (append key-cols agg-cols)))))
+                       (error "Unknown aggregation: ~A" f))))))
+	 (key-cols
+           (mapcar #'(lambda (k)
+                       (let ((col (df-column df k)))
+                         (make-column
+                          (col-name col)
+                          (mapcar #'(lambda (grp)
+				      (elt (car grp)
+                                           (position (col-name col)
+                                                     key-syms))))
+                          group-list))))
+           key-syms)
+         (agg-cols
+           (mapcar #'(lambda (tcol)
+		       (let ((f (funcall fun-fn tcol)))
+                         (make-column
+                          (intern (format nil "~A-~A" (col-name tcol)
+                                          (if (functionp f) "FN" (fun-name f))))
+                          (mapcar #'(lambda (grp)
+				      (funcall f
+					       (mapcar #'(lambda (i)
+                                                           (col-ref tcol i))
+						       (cdr grp))))
+                                  group-list))))
+                   target-cols)))
+    (make-data-frame (append key-cols agg-cols))))
 
 (defun fun-name (f)
   "Return a short name for an aggregation function, for column naming."
