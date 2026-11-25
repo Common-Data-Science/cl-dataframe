@@ -214,7 +214,7 @@
   (let ((df (iris-frame)))
     (let ((out (mutate df :height #'(lambda (i)
                                       (col-ref (df-column df :height) i))))))
-      (is (equal) 50.0d0 (col-ref (df-column out :height) 4)))))
+    (is (equal) 50.0d0 (col-ref (df-column out :height) 4))))
 
 (test "mutate/add-and-replace"
   (let ((df (iris-frame)))
