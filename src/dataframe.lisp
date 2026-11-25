@@ -1,0 +1,153 @@
+;;;; src/dataframe.lisp
+;;;;
+;;;; A DATA-FRAME is an ordered list of equal-length columns, each with a
+;;;; unique name, in the manner of an R data frame. It is stored as a list
+;;;; of COLUMNs; columns are looked up by name.
+
+(in-package #:cl-dataframe)
+
+(defstruct data-frame
+  (columns nil)
+  (names nil))
+
+;;; Accessors (hand-written; :accessor is not portable in this environment).
+(defun df-columns (df) (slot-value df 'columns))
+(defun (setf df-columns) (v df) (setf (slot-value df 'columns) v))
+(defun df-names (df) (slot-value df 'names))
+(defun (setf df-names) (v df) (setf (slot-value df 'names) v))
+
+;;; Conditions -----------------------------------------------------------------
+
+(define-condition column-length-mismatch (error)
+  ((lengths :initarg :lengths :reader cmm-lengths)
+   (column  :initarg :column  :reader cmm-column))
+  (:report
+   (lambda (c s)
+     (format s "Column ~A has length ~A; data frame requires equal column lengths."
+             (cmm-column c) (cmm-lengths c)))))
+
+(define-condition unknown-column (error)
+  ((column :initarg :column :reader ucc-column)
+   (frame  :initarg :frame  :reader ucc-frame))
+  (:report
+   (lambda (c s)
+     (format s "No such column: ~A. Available columns: ~{~A~^, ~}."
+             (ucc-column c)
+             (df-names (ucc-frame c))))))
+
+;;; --------------------------------------------------------------------------
+;;; Construction
+;;;
+
+(defun check-equal-lengths (columns)
+  "Error (COLUMN-LENGTH-MISMATCH) unless every column in COLUMNS has the
+same length."
+  (let* ((first (car columns))
+         (n (col-length first))
+         (bad nil))
+    (dolist (col columns)
+      (unless (eql (col-length col) n)
+        (push (cons (col-name col) (col-length col)) bad)))
+    (when bad
+      (error 'column-length-mismatch
+             :lengths bad
+             :column (car bad)))))
+
+(defun make-data-frame (columns &optional (names nil names-p))
+  "Build a DATA-FRAME from a list of COLUMNs. When NAMES is given it must
+have the same length as COLUMNS; otherwise the columns' own names are
+used. Errors if columns disagree in length."
+  (let ((names (if names-p
+                   names
+                   (mapcar #'col-name columns))))
+    (unless (= (length names) (length columns))
+      (error "Names list (length ~A) must match columns (length ~A)"
+             (length names) (length columns)))
+    (check-equal-lengths columns)
+    ;; Normalise names to symbols for fast lookup.
+    (let ((sym-names (mapcar (lambda (nm)
+                               (if (symbolp nm) nm (string-to-symbol nm)))
+                             names)))
+      (unless (= (length (remove-duplicates sym-names)) (length sym-names))
+        (error "Duplicate column names: ~{~A~^, ~}" sym-names))
+      (make-instance 'data-frame
+                    :columns columns
+                    :names sym-names))))
+
+;;; --------------------------------------------------------------------------
+;;; Accessors
+;;;
+
+(defun df-names-as-list (df)
+  "Return the column names of DF as a list of symbols."
+  (df-names df))
+
+(defun df-column-p (df name)
+  "Return true when DF has a column named NAME (a symbol or string)."
+  (let* ((nm (if (stringp name)
+                 (string-to-symbol name)
+                 name))
+         (cols (find nm (df-names df) :test #'eq)))
+    cols))
+
+(defun df-column (df name)
+  "Return the column of DF named NAME. Errors (UNKNOWN-COLUMN) if absent."
+  (let ((cols (df-column-p df name)))
+    (if cols
+        cols
+        (error 'unknown-column :column name :frame df))))
+
+(defun df-row-count (df)
+  "Return the number of rows in DF, or 0 for an empty frame."
+  (if (df-columns df)
+      (col-length (car (df-columns df)))
+      0))
+
+(defun df-shape (df)
+  "Return (ROWS . COLS) for DF, R-style."
+  (cons (df-row-count df) (length (df-columns df))))
+
+(defun row (df i &optional (columns nil columns-p))
+  "Return the I-th row of DF as a list of values, in column order. With
+COLUMNS, return only those named columns."
+  (let ((cols (if columns-p
+                  (mapcar #'(lambda (c) (df-column df c)) columns)
+                  (df-columns df))))
+    (mapcar #'(lambda (col) (col-ref col i)) cols)))
+
+;;; --------------------------------------------------------------------------
+;;; Constructors from other representations
+;;;
+
+(defun from-list-of-lists (data &optional (names nil names-p))
+  "Build a DATA-FRAME from a list of columns (each a sequence of values).
+When NAMES is omitted, columns are named COL1, COL2, ..."
+  (let ((cols nil)
+        (i 1))
+    (dolist (col data)
+      (push (make-column
+             (if names-p
+                 (or (nth (1- i) names)
+                     (format nil "COL~A" i))
+                 (format nil "COL~A" i))
+             col)
+            cols)
+      (incf i))
+    (make-data-frame (nreverse cols))))
+
+(defun as-list-of-lists (df)
+  "Return DF as a list of column vectors (one per column), each coerced to a
+fresh vector with NAs rendered as NIL."
+  (mapcar (lambda (col)
+            (let* ((n (col-length col))
+                   (etype (type-element-type (col-type col)))
+                   (vec (make-array n :element-type etype
+                                    :initial-element (if (or (eq etype 't)
+                                                             (eq etype 'character))
+                                                          nil
+                                                          0))))
+              (dotimes (i n)
+                (unless (col-null-p col i)
+                  (setf (aref vec i) (col-ref col i))))
+              vec))
+          (df-columns df)))

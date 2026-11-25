@@ -1,0 +1,435 @@
+;;;; src/verbs.lisp
+;;;;
+;;;; R-style operations on data frames: select, filter, mutate, slice,
+;;;; rename, drop, rbind/cbind, and group-by/aggregate. Each verb returns a
+;;;; new data frame (frames are treated as immutable), except the few that
+;;;; mutate a copy.
+;;;;
+;;;; PORTABILITY: this file avoids the LOOP macro (ECL's LOOP is limited and
+;;;; its `when ... thereis` form is rejected), using only standard sequence
+;;;; and list operations.
+
+(in-package #:cl-dataframe)
+
+;;; --------------------------------------------------------------------------
+;;; Small helpers
+;;;
+
+(defun iota (n)
+  "Return the list of integers 0..N-1."
+  (let ((out nil))
+    (dotimes (i n) (push i out))
+    (nreverse out)))
+
+(defun iota-from (a b)
+  "Return the list of integers A..B-1 (ascending, empty when A >= B)."
+  (let ((out nil))
+    (dotimes (i (max 0 (- b a))) (push (+ a i) out))
+    (nreverse out)))
+
+(defun any-nonzero (seq)
+  "Return true when some element of the sequence SEQ is non-zero."
+  (find 1 seq))
+
+(defun find-rename (pairs nm)
+  "Given a flat (OLD NEW OLD NEW ...) list PAIRS, return the new name for NM
+(a symbol), or NIL if NM is not renamed. OLD/NEW may be symbols or strings."
+  (let ((p pairs))
+    (block found
+      (while p
+        (let ((old (car p))
+              (new (cadr p))
+              (old-sym (if (stringp old) (string-to-symbol old) old)))
+          (when (eq nm old-sym)
+            (return-from found
+              (if (stringp new) (string-to-symbol new) new)))
+          (setf p (cddr p)))))))
+
+;;; --------------------------------------------------------------------------
+;;; Internal helpers
+;;;
+
+(defun df-subset-rows (df indices)
+  "Return a copy of DF containing the rows at the given row INDICES (a
+sequence of non-negative integers, in order)."
+  (make-data-frame
+   (mapcar #'(lambda (col) (df-copy-column col indices))
+           (df-columns df))))
+
+(defun df-copy-column (col indices)
+  "Return a copy of COL restricted to the rows in INDICES, preserving its
+type and its NA mask."
+  (let* ((n (length indices))
+         (etype (type-element-type (col-type col)))
+         (init (if (or (eq etype 't) (eq etype 'character))
+                   nil
+                   0))
+         (vec (make-array n :element-type etype :initial-element init))
+         (mask (make-array n :element-type '(unsigned-byte 8)
+                           :initial-element 0))
+         (idx (coerce indices 'list)))
+    (dotimes (i n)
+      (let ((src (elt idx i)))
+        (if (col-null-p col src)
+            (setf (aref mask i) 1)
+            (setf (aref vec i) (col-ref col src)))))
+    (make-instance 'column
+                  :name (col-name col)
+                  :type (col-type col)
+                  :data vec
+                  :na-mask (if (any-nonzero mask) mask nil))))
+
+(defun df-with-column (df col)
+  "Return DF with COL appended as a new column (copy of the columns list)."
+  (make-data-frame (append (df-columns df) (list col))))
+
+(defun df-without-columns (df names)
+  "Return DF with the named columns removed."
+  (let ((sym-names (mapcar #'(lambda (n)
+                               (if (stringp n) (string-to-symbol n) n))
+                           names)))
+    (make-data-frame
+     (remove-if #'(lambda (col)
+                    (member (col-name col) sym-names :test #'eq))
+                (df-columns df)))))
+
+;;; --------------------------------------------------------------------------
+;;; Selection
+;;;
+
+(defun select (df &rest names)
+  "Return a new frame containing only the named columns of DF, in the order
+given. Names may be symbols or strings."
+  (make-data-frame (mapcar #'(lambda (nm) (df-column df nm)) names)))
+
+(defun drop-columns (df &rest names)
+  "Return a new frame with the named columns removed."
+  (df-without-columns df names))
+
+(defun rename (df &rest pairs)
+  "Rename columns in DF. PAIRS is a flat list (OLD NEW OLD NEW ...); each OLD
+and NEW may be a symbol or a string. Returns a new frame; the input frame and
+its columns are not modified."
+  (make-data-frame
+   (mapcar #'(lambda (col)
+               (let ((nn (find-rename pairs (col-name col))))
+                 (if nn
+                     (make-instance 'column
+                                   :name nn
+                                   :type (col-type col)
+                                   :data (col-data col)
+                                   :na-mask (col-na-mask col))
+                     col)))
+           (df-columns df))))
+
+;;; --------------------------------------------------------------------------
+;;; Adding / mutating columns
+;;;
+;;; A "producer" is either a sequence (coerced to a column of the same
+;;; length as the frame) or a function of one argument (the row index) that
+;;; returns a value.
+
+(defun column-from-producer (df name producer &optional type)
+  "Materialise a column named NAME for DF from PRODUCER (a sequence or a
+function of the row index) and optional TYPE."
+  (let* ((n (df-row-count df)))
+    (cond
+      ((functionp producer)
+       (let ((vals (mapcar #'(lambda (i) (funcall producer i)) (iota n))))
+         (make-column name vals :type (or type (infer-type vals)))))
+      (t
+       (make-column name producer :type type)))))
+
+(defun add-column (df name producer &key type)
+  "Return a new frame with an additional column NAME, produced by PRODUCER (a
+sequence or a function of the row index)."
+  (df-with-column df (column-from-producer df name producer :type type)))
+
+(defun mutate (df &rest pairs)
+  "Add or replace columns in DF. Each PAIR is (NAME PRODUCER); PRODUCER is a
+sequence or a function of the row index. A new value for an existing column
+replaces it; otherwise the column is appended. The input frame and its columns
+are not modified; a new frame is returned."
+  (let* ((cols (copy-list (df-columns df))))
+    (let ((p pairs))
+      (while p
+        (let* ((name (car p))
+               (producer (cadr p))
+               (sym (if (stringp name) (string-to-symbol name) name))
+               (new-col (column-from-producer df name producer)))
+          (if (member sym (df-names df) :test #'eq)
+              (setf cols
+                    (mapcar #'(lambda (c)
+                                (if (eq (col-name c) sym) new-col c))
+                            cols))
+              (push new-col cols)))
+        (setf p (cddr p))))
+    (make-data-frame (nreverse cols))))
+
+;;; --------------------------------------------------------------------------
+;;; Row selection
+;;;
+
+(defun slice (df &rest indices)
+  "Return a new frame containing the rows at the given INDICES. A single
+sequence argument is treated as the index sequence; otherwise all args are
+individual index integers."
+  (let ((indices
+         (if (and (= (length indices) 1)
+                  (sequencep (car indices)))
+             (car indices)
+             indices)))
+    (df-subset-rows df (coerce indices 'list))))
+
+(defun head (df &optional (n 5))
+  "Return the first N rows of DF."
+  (df-subset-rows df (iota (min n (df-row-count df)))))
+
+(defun tail (df &optional (n 5))
+  "Return the last N rows of DF."
+  (let ((rc (df-row-count df)))
+    (df-subset-rows df (iota-from (max 0 (- rc n)) rc))))
+
+(defun filter (df pred-or-mask)
+  "Return a new frame with the rows for which PRED-OR-MASK is true. PRED-OR-MASK
+may be:
+  - a function of the row (a list of the row's values, in column order); or
+  - a boolean sequence (list, vector, or bit vector) the same length as the
+    frame, truthiness selecting rows."
+  (let ((n (df-row-count df))
+        (out nil))
+    (if (functionp pred-or-mask)
+        (progn
+          (dotimes (i n)
+            (when (funcall pred-or-mask (row df i))
+              (push i out)))
+          (nreverse out))
+        (let ((mask pred-or-mask))
+          (dotimes (i n)
+            (let ((v (row-truthy mask i)))
+              (when (or (eq v t) (and (numberp v) (plusp v)))
+                (push i out))))
+          (nreverse out)))))
+
+(defun row-truthy (mask i)
+  "Return the i-th element of a boolean mask (list, vector, or bit vector)."
+  (etypecase mask
+    (bit-vector (if (zerop (aref mask i)) nil t))
+    (list (elt mask i))
+    (vector  (aref mask i))))
+
+;;; --------------------------------------------------------------------------
+;;; Stacking and joining
+;;;
+
+(defun rbind (df &rest more)
+  "Stack more frames below DF row-wise. Each element of MORE is a data frame
+(or a list of columns) with the same columns as DF, in the same order."
+  (let ((names (df-names df)))
+    ;; Normalise each target to a list of columns aligned with DF's names.
+    (let ((targets
+           (mapcar #'(lambda (t)
+                       (etypecase t
+                         (data-frame (df-columns t))
+                         (list
+                          (mapcar #'(lambda (col i)
+                                      (if (typep col 'column)
+                                          col
+                                          (make-column (nth i names) col)))
+                                  t
+                                  (iota (length t))))))
+                   more)))
+      (make-data-frame
+       (mapcar #'(lambda (i)
+                   (concatenate-columns
+                    (append (list (df-column df (nth i names)))
+                            (mapcar #'(lambda (tcols) (nth i tcols))
+                                    targets))
+                    names))
+               (iota (length names)))))))
+
+(defun concatenate-columns (cols names)
+  "Concatenate a list of equal-named columns of the same type into one
+column of length equal to their total length, preserving NAs."
+  (let* ((name (col-name (car cols)))
+         (type (col-type (car cols)))
+         (total (reduce #'+ cols :key #'col-length))
+         (etype (type-element-type type))
+         (init (if (or (eq etype 't) (eq etype 'character)) nil 0))
+         (vec (make-array total :element-type etype :initial-element init))
+         (mask (make-array total :element-type '(unsigned-byte 8)
+                           :initial-element 0)))
+    (let ((pos 0))
+      (dolist (col cols)
+        (let ((n (col-length col)))
+          (dotimes (j n)
+            (let ((src (+ pos j)))
+              (if (col-null-p col j)
+                  (setf (aref mask src) 1)
+                  (setf (aref vec src) (col-ref col j))))))
+        (incf pos n)))
+    (make-instance 'column
+                  :name name
+                  :type type
+                  :data vec
+                  :na-mask (if (any-nonzero mask) mask nil))))
+
+(defun cbind (df &rest cols)
+  "Bind more columns to DF column-wise. Each element of COLS is a column, a
+sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons."
+  (dolist (spec cols)
+    (let ((new-col
+           (etypecase spec
+             (column spec)
+             (cons
+              (make-column (car spec) (cdr spec)))
+             (sequence
+              (make-column (intern (format nil "COL-~A"
+                                           (1+ (length (df-columns df))))
+                                  spec)))))
+      (setf (df-columns df)
+            (append (df-columns df) (list new-col)))))
+  (make-data-frame (df-columns df)))
+
+;;; --------------------------------------------------------------------------
+;;; Grouping and aggregation
+;;;
+
+(defstruct grouping
+  (keys nil)   ; key column names (symbols)
+  (df nil)
+  (groups nil)) ; (KEY-VECTOR . ROW-INDICES)
+
+;;; Accessors (hand-written).
+(defun grouping-keys (g) (slot-value g 'keys))
+(defun grouping-df (g) (slot-value g 'df))
+(defun grouping-groups (g) (slot-value g 'groups))
+
+(defun group-by (df &rest keys)
+  "Partition DF into groups by the values of the named KEY columns. Returns a
+GROUPING object. Groups are returned in first-seen key order."
+  (let* ((key-syms (mapcar #'(lambda (k)
+                               (if (stringp k) (string-to-symbol k) k))
+                           keys))
+         (key-cols (mapcar #'(lambda (k) (df-column df k)) key-syms))
+         (n (df-row-count df))
+         (groups (make-hash-table :test 'equal)))
+    (dotimes (i n)
+      (let ((key (mapcar #'(lambda (col) (col-ref col i)) key-cols)))
+        (push i (gethash key groups (list)))))
+    ;; Deterministic ordering: by first-seen key, ascending index.
+    (let ((out nil))
+      (maphash #'(lambda (key val)
+                   (push (cons key (sort (copy-list val) #'<)) out))
+                groups)
+      (make-instance 'grouping
+                    :keys key-syms
+                    :df df
+                    :groups (nreverse out)))))
+
+;;; Aggregation primitives ----------------------------------------------------
+
+(defun aggr-count (xs)
+  "Number of non-NA values in XS."
+  (count-if #'(lambda (x) (not (null x))) xs))
+
+(defun aggr-sum (xs)
+  "Sum of the non-NA values in XS."
+  (reduce #'+ (remove nil xs) :initial-value 0))
+
+(defun aggr-mean (xs)
+  "Mean of the non-NA values in XS, as a double-float (R-style), or NIL if
+none."
+  (let* ((present (remove nil xs))
+         (c (length present)))
+    (if (zerop c)
+        nil
+        (/ (reduce #'+ present :initial-value 0.0d0) c))))
+
+(defun aggr-min (xs)
+  "Minimum of the non-NA values in XS, or NIL if none."
+  (let ((present (remove nil xs)))
+    (if present (reduce #'min present) nil)))
+
+(defun aggr-max (xs)
+  "Maximum of the non-NA values in XS, or NIL if none."
+  (let ((present (remove nil xs)))
+    (if present (reduce #'max present) nil)))
+
+(defparameter *aggregations*
+  (let ((tbl (make-hash-table :test 'equal)))
+    (setf (gethash :count tbl) #'aggr-count)
+    (setf (gethash :sum tbl)   #'aggr-sum)
+    (setf (gethash :mean tbl)  #'aggr-mean)
+    (setf (gethash :min tbl)   #'aggr-min)
+    (setf (gethash :max tbl)   #'aggr-max)
+    tbl)
+  "Map from aggregation keyword to a function applied to a column's values.")
+
+(defun numeric-p-type (type)
+  "True when the column type TYPE is numeric."
+  (member type '(:fixnum :integer :single-float :double-float :float)
+          :test 'equal))
+
+(defun aggregate (df keys &key (fun :mean) (columns nil columns-p))
+  "Aggregate DF by KEY columns. FUN is an aggregation keyword (:count :sum
+:mean :min :max), a function, or a hash table mapping target column names to
+a keyword/function. Aggregation is applied to the non-key columns named by
+COLUMNS, or, when COLUMNS is not given, to every non-key numeric column.
+Returns a new frame with one row per group: the key columns followed by the
+aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
+  (let* ((g (group-by df keys))
+         (df-cols (df-columns df))
+         (key-syms (grouping-keys g))
+         (group-list (grouping-groups g))
+         (target-cols
+          (if columns-p
+              (mapcar #'(lambda (c) (df-column df c)) columns)
+              (remove-if-not
+               #'(lambda (col)
+                  (and (numeric-p-type (col-type col))
+                       (not (member (col-name col) key-syms :test #'eq))))
+               df-cols)))
+         (fun-fn
+          (lambda (col)
+            (let ((f (if (hash-table-p fun)
+                         (gethash (col-name col) fun)
+                         fun)))
+              (if (functionp f)
+                  f
+                  (or (gethash f *aggregations*)
+                      (error "Unknown aggregation: ~A" f)))))))
+    (let* ((key-cols
+            (mapcar #'(lambda (k)
+                        (let ((col (df-column df k)))
+                          (make-column
+                           (col-name col)
+                           (mapcar #'(lambda (grp)
+                                       (elt (car grp)
+                                            (position (col-name col)
+                                                      key-syms))))
+                                   group-list))))
+                 key-syms))
+          (agg-cols
+           (mapcar #'(lambda (tcol)
+                       (let ((f (funcall fun-fn tcol)))
+                         (make-column
+                          (intern (format nil "~A-~A" (col-name tcol)
+                                         (if (functionp f) "FN" (fun-name f))))
+                          (mapcar #'(lambda (grp)
+                                      (funcall f
+                                               (mapcar #'(lambda (i)
+                                                           (col-ref tcol i))
+                                                       (cdr grp))))
+                                  group-list))))
+                 target-cols)))
+      (make-data-frame (append key-cols agg-cols)))))
+
+(defun fun-name (f)
+  "Return a short name for an aggregation function, for column naming."
+  (let ((name :fn))
+    (maphash #'(lambda (k v)
+                 (when (eq v f)
+                   (setf name k)))
+              *aggregations*)
+    name))

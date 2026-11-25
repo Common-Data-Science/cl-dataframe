@@ -1,0 +1,190 @@
+;;;; src/types.lisp
+;;;;
+;;;; Type specifications and the "typed vector": a CL vector with a declared
+;;;; element type plus a length. This is the storage primitive that a column
+;;;; is built from. R columns are homogeneous; here homogeneity is enforced
+;;;; by the Common Lisp element type.
+
+(in-package #:cl-dataframe)
+
+;;; --------------------------------------------------------------------------
+;;; Type specifications
+;;;
+;;; A TYPE-SPEC is one of the keywords below. Each maps to a Common Lisp
+;;; array element type used to build the underlying vector.
+
+(defparameter *all-types*
+  '(:object :string :char :boolean :fixnum :integer
+    :single-float :double-float :float)
+  "The set of recognised type specifications. :float is an alias of
+:double-float (CL's default floating point type).")
+
+;;; Keyword -> Common Lisp array element type.
+(defparameter *type-element-types*
+  (let ((tbl (make-hash-table :test 'equal)))
+    (dolist (pair
+             '((:object t)
+               (:string string)
+               (:char character)
+               (:boolean (member t nil))
+               (:fixnum fixnum)
+               (:integer integer)
+               (:single-float single-float)
+               (:double-float double-float)
+               (:float double-float)))
+      (setf (gethash (car pair) tbl) (cdr pair)))
+    tbl)
+  "Map from a TYPE-SPEC keyword to its array element type.")
+
+;;; Reverse map: element type -> keyword (used for inference).
+(defparameter *element-type-to-spec*
+  (let ((tbl (make-hash-table :test 'equal)))
+    (dolist (pair
+             '((t :object)
+               (string :string)
+               (character :char)
+               ((member t nil) :boolean)
+               (fixnum :fixnum)
+               (integer :integer)
+               (single-float :single-float)
+               (double-float :double-float)))
+      (setf (gethash (car pair) tbl) (cdr pair)))
+    tbl)
+  "Map from a Common Lisp element type to its TYPE-SPEC keyword.")
+
+(defun type-element-type (spec)
+  "Return the array element type for type-spec SPEC."
+  (or (gethash spec *type-element-types*)
+      (error "Unknown type specification: ~A" spec)))
+
+(defun type-specp (spec)
+  "True when SPEC is a recognised type specification."
+  (member spec *all-types* :test 'equal))
+
+(defun type-from-element-type (etype)
+  "Return the type-spec for a Common Lisp element type ETYPES, or NIL if
+unknown."
+  (let* ((etype (if (atom etype) etype (etype-spec etype)))
+         (spec (gethash etype *element-type-to-spec*)))
+    (or spec
+        (and (consp etype) (type-specp etype))
+        (and (eq etype 't) :object)
+        :object)))
+
+;;; --------------------------------------------------------------------------
+;;; Typed vector
+;;;
+;;; A TYPED-VECTOR is a CL vector (the data) plus its declared element type.
+;;; It does NOT track nulls on its own; null handling lives on the column,
+;;; where a mask vector records which positions are "NA" (R-style missing).
+
+(defstruct typed-vector
+  (data #())
+  (element-type t))
+
+;;; Portable character / single-float predicates. The non-standard predicates
+;;; `charp` and `single-float-p` are not available in every implementation,
+;;; so we build them from the standard `typep`.
+
+(defun is-char (x)
+  (typep x 'character))
+
+(defun is-single-float (x)
+  (and (floatp x) (typep x 'single-float)))
+
+(defun tv-make (element-type &optional (size 0) initial-element)
+  "Return a typed vector with the given ELEMENT-TYPE, SIZE and
+INITIAL-ELEMENT."
+  (let ((v (make-array size :element-type element-type
+                       :initial-element initial-element
+                       :adjustable nil)))
+    (make-instance 'typed-vector :data v :element-type element-type)))
+
+(defun tv-data (tv)
+  "Return the underlying vector of a typed vector."
+  (typed-vector-data tv))
+
+(defun tv-type (tv)
+  "Return the declared element type of a typed vector."
+  (typed-vector-element-type tv))
+
+;;; --------------------------------------------------------------------------
+;;; Coercion of a single value to an element type
+;;;
+;;; Used when materialising a column. Values are coerced eagerly so the
+;;; stored vector is homogeneous.
+
+(defun coerce-to-char (v)
+  "Coerce V to a single character. V may already be a character, or be a
+(one-or-more character) string, of which the first character is taken."
+  (if (is-char v)
+      v
+      (if (stringp v)
+          (char v 0)
+          (error "Cannot coerce ~A to a character" v))))
+
+(defun coerce-value (value etype)
+  "Coerce VALUE to the array element type ETYPE. NIL/NaN are handled by the
+caller; this function assumes VALUE is a present value. Specific element
+types must precede the catch-all (t) case, or etypecase would shadow them."
+  (etypecase etype
+    (string (if (stringp value) value (princ-to-string value)))
+    (character (coerce-to-char value))
+    ((member t nil)
+     (if (or (eq value t) (eq value nil))
+         value
+         (if (and (numberp value) (zerop value)) nil t)))
+    (fixnum (the fixnum (round value)))
+    (integer (the integer (round value)))
+    (single-float (the single-float (float value)))
+    (double-float (the double-float (float value)))
+    (t value)))
+
+(defun coerce-value-to-spec (value spec)
+  "Coerce VALUE to the element type of type-spec SPEC."
+  (coerce-value value (type-element-type spec)))
+
+;;; --------------------------------------------------------------------------
+;;; Type inference
+;;;
+;;; Inspect a sequence and return the most specific type-spec that all
+;;; non-null elements satisfy. NIL (used as an NA marker here) is ignored.
+
+(defun infer-type (sequence)
+  "Return the most specific type-spec fitting the non-nil elements of
+SEQUENCE. An empty or all-nil sequence yields :object. NIL is treated as an
+NA marker and ignored."
+  (let ((any-float nil) (any-single nil) (any-double nil)
+        (any-integer nil) (any-fixnum nil) (any-char nil) (any-string nil)
+        (any-boolean nil) (any-object nil))
+    (dolist (x sequence)
+      (unless (null x)
+        (cond
+          ((floatp x)
+           (setf any-float t)
+           (if (typep x 'single-float)
+               (setf any-single t)
+               (setf any-double t)))
+          ((integerp x)
+           (setf any-integer t)
+           (when (and (<= most-negative-fixnum x)
+                      (<= x most-positive-fixnum))
+             (setf any-fixnum t)))
+          ((is-char x) (setf any-char t))
+          ((stringp x) (setf any-string t))
+          ((or (eq x t) (eq x nil)) (setf any-boolean t))
+          (t (setf any-object t)))))
+    ;; Precedence: a value widening to a less specific type beats a narrower
+    ;; one. Objects widen everything; floats beat integers; single floats
+    ;; narrow only when every float in the column is single-precision.
+    (cond
+      (any-object :object)
+      (any-string  :string)
+      (any-char    :char)
+      (any-float   (if (and any-single (not any-double))
+                       :single-float
+                       :double-float))
+      (any-fixnum  :fixnum)
+      (any-integer :integer)
+      (any-boolean :boolean)
+      (t           :object))))
