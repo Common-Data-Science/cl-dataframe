@@ -1,0 +1,9 @@
+# Compiled Lisp output (ECL .fas, SBCL .fasl) — build artifacts, never commit.
+*.fas
+*.fasl
+
+# Other common build artifacts.
+*.lib
+*.so
+*.dylib
+*.o
