@@ -36,13 +36,13 @@
 (in-suite :cl-dataframe)
 
 (test type-inference/empty
-  (is (equal :object (infer-type '())))))
+  (is (equal :object (infer-type '()))))
 
 (test type-inference/fixnum
-  (is (equal :fixnum (infer-type '(1 2 3))))))
+  (is (equal :fixnum (infer-type '(1 2 3)))))
 
 (test type-inference/mixed-integer
-  (is (equal :integer (infer-type '(1 2 10000000000))))))
+  (is (equal :integer (infer-type '(1 2 10000000000)))))
 
 (test type-inference/double
   (is (equal  :double-float (infer-type '(1.0d0 2.0d0)))))
