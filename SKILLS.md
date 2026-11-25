@@ -77,15 +77,6 @@ status. Each skill below is a checklist, not prose.
    right `;;; ---` section.
 4. Run **Skill: build & test**.
 
-## Skill: fix the build blocker (`t` in `rbind`)
-
-1. In `src/verbs.lisp`, find the `rbind` mapcar that does
-   `(mapcar #'(lambda (t) …) more)` — `t` is a constant and is illegal as a
-   lambda parameter.
-2. Rename the parameter (e.g. to `more` or `target`) and update its uses inside
-   the lambda.
-3. Recompile and run **Skill: build & test**.
-
 ## Skill: clean up build artifacts
 
 1. `git status --short` shows `?? src/*.fas` / `?? src/*.fasl` — compiled
