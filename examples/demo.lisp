@@ -37,10 +37,11 @@
     (format t "~&-- select + filter (tall, by name/height) --~%")
     (print-data-frame (select (filter with-bmi #'(lambda (r) (fourth r)))
                               :name :height))
-    (format t "~&-- aggregate mean age & height by group --~%")
-    (print-data-frame (aggregate with-bmi :group
-                                 :fun (let ((h (make-hash-table :test 'equal)))
-                                        (setf (gethash :age h) :mean)
-                                        (setf (gethash :height h) :mean)
-                                        h)))
+
+    ;; (format t "~&-- aggregate mean age & height by group --~%")
+    ;; (print-data-frame (aggregate with-bmi :group
+    ;;                              :fun (let ((h (make-hash-table :test 'equal)))
+    ;;                                     (setf (gethash :age h) :mean)
+    ;;                                     (setf (gethash :height h) :mean)
+    ;;                                     h)))
     with-bmi))
