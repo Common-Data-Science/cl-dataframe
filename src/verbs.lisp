@@ -34,16 +34,14 @@
 (defun find-rename (pairs nm)
   "Given a flat (OLD NEW OLD NEW ...) list PAIRS, return the new name for NM
 (a symbol), or NIL if NM is not renamed. OLD/NEW may be symbols or strings."
-  (let ((p pairs))
-    (block found
-      (while p
-        (let ((old (car p))
-              (new (cadr p))
-              (old-sym (if (stringp old) (string-to-symbol old) old)))
-          (when (eq nm old-sym)
-            (return-from found
-              (if (stringp new) (string-to-symbol new) new)))
-          (setf p (cddr p)))))))
+  (do ((p pairs (cddr p)))
+      ((null p) nil)
+    (let* ((old (car p))
+           (new (cadr p))
+           (old-sym (if (stringp old) (string-to-symbol old) old)))
+      (when (eq nm old-sym)
+        (return
+          (if (stringp new) (string-to-symbol new) new))))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Internal helpers
@@ -147,19 +145,18 @@ sequence or a function of the row index. A new value for an existing column
 replaces it; otherwise the column is appended. The input frame and its columns
 are not modified; a new frame is returned."
   (let* ((cols (copy-list (df-columns df))))
-    (let ((p pairs))
-      (while p
-        (let* ((name (car p))
-               (producer (cadr p))
-               (sym (if (stringp name) (string-to-symbol name) name))
-               (new-col (column-from-producer df name producer)))
-          (if (member sym (df-names df) :test #'eq)
-              (setf cols
-                    (mapcar #'(lambda (c)
-                                (if (eq (col-name c) sym) new-col c))
-                            cols))
-              (push new-col cols)))
-        (setf p (cddr p))))
+    (do ((p pairs (cddr p)))
+        ((null p))
+      (let* ((name (car p))
+             (producer (cadr p))
+             (sym (if (stringp name) (string-to-symbol name) name))
+             (new-col (column-from-producer df name producer)))
+        (if (member sym (df-names df) :test #'eq)
+            (setf cols
+                  (mapcar #'(lambda (c)
+                              (if (eq (col-name c) sym) new-col c))
+                          cols))
+            (push new-col cols))))
     (make-data-frame (nreverse cols))))
 
 ;;; --------------------------------------------------------------------------
