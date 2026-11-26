@@ -92,6 +92,14 @@ task that requires a green build as blocked on this fix.
 - **Frame names are normalized to symbols** at construction; accept both symbols
   and strings at the public API and convert with `string-to-symbol`
   (see `df-column`, `select`, `group-by`).
+- **Whitespace is not significant (in code).** The Common Lisp reader discards
+  all whitespace *between tokens* — spaces, tabs, and newlines all collapse to a
+  single gap, so `(foo bar)` and `(foo  bar)` are the *same* form. Consequence
+  for editing: when matching or replacing text, do **not** treat a run of
+  whitespace as meaningful; a match is correct regardless of spacing, and the
+  project convention is 2-space indentation (treat any run of more than two
+  spaces as two). Caveat: whitespace **inside string literals** *is* significant
+  (`"a b"` ≠ `"ab"`) — that affects string content, not token matching.
 - **Immutability**: verbs return **new** data frames; they must not mutate the
   input frame or its columns. `cbind` is the one exception — it rebuilds but
   operates on a copy. Preserve this contract when adding verbs.
