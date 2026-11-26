@@ -100,6 +100,12 @@ task that requires a green build as blocked on this fix.
   project convention is 2-space indentation (treat any run of more than two
   spaces as two). Caveat: whitespace **inside string literals** *is* significant
   (`"a b"` ≠ `"ab"`) — that affects string content, not token matching.
+- **Do not bind `T` or `NIL` as ordinary variables.** They are *defined
+  constants* in Common Lisp, so they may not appear in a lambda list, and
+  rebinding them with `let`/`setf`/`defvar` is at best an error and at worst
+  silently miscompiles (SBCL folds the constant). Never write
+  `(let ((t …)) …)` or use `nil`/`t` as a loop or accumulator name; choose a
+  real name such as `result`, `acc`, `flag`, or `ok`.
 - **Immutability**: verbs return **new** data frames; they must not mutate the
   input frame or its columns. `cbind` is the one exception — it rebuilds but
   operates on a copy. Preserve this contract when adding verbs.
