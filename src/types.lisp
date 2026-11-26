@@ -92,13 +92,26 @@ unknown."
 (defun is-single-float (x)
   (and (floatp x) (typep x 'single-float)))
 
+;;; This build rejects keyword initargs on structure instances and does not
+;;; accept defstruct slot options, so we build each struct with a no-arg
+;;; make-instance followed by setf on slot-value. This file's typed-vector
+;;; gets its own helper; the other structs get theirs in their own files.
+
+(defun %make-typed-vector (data element-type)
+  "Build a typed vector holding DATA with the given ELEMENT-TYPE. No-arg
+make-instance plus setf on slot-value, as above."
+  (let ((tv (make-instance 'typed-vector)))
+    (setf (slot-value tv 'data) data
+          (slot-value tv 'element-type) element-type)
+    tv))
+
 (defun tv-make (element-type &optional (size 0) initial-element)
   "Return a typed vector with the given ELEMENT-TYPE, SIZE and
 INITIAL-ELEMENT."
   (let ((v (make-array size :element-type element-type
                        :initial-element initial-element
                        :adjustable nil)))
-    (make-instance 'typed-vector :data v :element-type element-type)))
+    (%make-typed-vector v element-type)))
 
 (defun tv-data (tv)
   "Return the underlying vector of a typed vector."

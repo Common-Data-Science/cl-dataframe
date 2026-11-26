@@ -53,6 +53,18 @@ same length."
              :lengths bad
              :column (car bad)))))
 
+;; This build rejects keyword initargs on structure instances and does not
+;; accept defstruct slot options, so we build each struct with a no-arg
+;; make-instance followed by setf on slot-value.
+
+(defun %make-data-frame (columns &optional names)
+  "Build a DATA-FRAME with the given COLUMNS and optional pre-computed
+NAMES. No-arg make-instance plus setf on slot-value, as above."
+  (let ((df (make-instance 'data-frame)))
+    (setf (slot-value df 'columns) columns
+          (slot-value df 'names) names)
+    df))
+
 (defun make-data-frame (columns &optional (names nil names-p))
   "Build a DATA-FRAME from a list of COLUMNs. When NAMES is given it must
 have the same length as COLUMNS; otherwise the columns' own names are
@@ -70,9 +82,7 @@ used. Errors if columns disagree in length."
                              names)))
       (unless (= (length (remove-duplicates sym-names)) (length sym-names))
         (error "Duplicate column names: ~{~A~^, ~}" sym-names))
-      (make-instance 'data-frame
-                    :columns columns
-                    :names sym-names))))
+      (%make-data-frame columns sym-names))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Accessors
@@ -142,10 +152,7 @@ fresh vector with NAs rendered as NIL."
             (let* ((n (col-length col))
                    (etype (type-element-type (col-type col)))
                    (vec (make-array n :element-type etype
-                                    :initial-element (if (or (eq etype 't)
-                                                             (eq etype 'character))
-                                                          nil
-                                                          0))))
+                                    :initial-element (%column-initial-element etype))))
               (dotimes (i n)
                 (unless (col-null-p col i)
                   (setf (aref vec i) (col-ref col i))))

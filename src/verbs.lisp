@@ -61,9 +61,7 @@ sequence of non-negative integers, in order)."
 type and its NA mask."
   (let* ((n (length indices))
          (etype (type-element-type (col-type col)))
-         (init (if (or (eq etype 't) (eq etype 'character))
-                   nil
-                   0))
+         (init (%column-initial-element etype))
          (vec (make-array n :element-type etype :initial-element init))
          (mask (make-array n :element-type '(unsigned-byte 8)
                            :initial-element 0))
@@ -73,11 +71,10 @@ type and its NA mask."
         (if (col-null-p col src)
             (setf (aref mask i) 1)
             (setf (aref vec i) (col-ref col src)))))
-    (make-instance 'column
-                  :name (col-name col)
-                  :type (col-type col)
-                  :data vec
-                  :na-mask (if (any-nonzero mask) mask nil))))
+    (%make-column (col-name col)
+                  (col-type col)
+                  vec
+                  (if (any-nonzero mask) mask nil))))
 
 (defun df-with-column (df col)
   "Return DF with COL appended as a new column (copy of the columns list)."
@@ -114,11 +111,10 @@ its columns are not modified."
    (mapcar #'(lambda (col)
                (let ((nn (find-rename pairs (col-name col))))
                  (if nn
-                     (make-instance 'column
-                                   :name nn
-                                   :type (col-type col)
-                                   :data (col-data col)
-                                   :na-mask (col-na-mask col))
+                     (%make-column nn
+                                   (col-type col)
+                                   (col-data col)
+                                   (col-na-mask col))
                      col)))
            (df-columns df))))
 
@@ -255,7 +251,7 @@ column of length equal to their total length, preserving NAs."
          (type (col-type (car cols)))
          (total (reduce #'+ cols :key #'col-length))
          (etype (type-element-type type))
-         (init (if (or (eq etype 't) (eq etype 'character)) nil 0))
+         (init (%column-initial-element etype))
          (vec (make-array total :element-type etype :initial-element init))
          (mask (make-array total :element-type '(unsigned-byte 8)
                            :initial-element 0)))
@@ -268,11 +264,10 @@ column of length equal to their total length, preserving NAs."
                   (setf (aref mask src) 1)
                   (setf (aref vec src) (col-ref col j))))))
         (incf pos n)))
-    (make-instance 'column
-                  :name name
-                  :type type
-                  :data vec
-                  :na-mask (if (any-nonzero mask) mask nil))))
+    (%make-column name
+                  type
+                  vec
+                  (if (any-nonzero mask) mask nil))))
 
 (defun cbind (df &rest cols)
   "Bind more columns to DF column-wise. Each element of COLS is a column, a
@@ -287,8 +282,8 @@ sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons."
                (make-column (intern (format nil "COL-~A"
                                             (1+ (length (df-columns df))))
                                     spec))))))
-	  (setf (df-columns df)
-		(append (df-columns df) (list new-col)))))
+      (setf (df-columns df)
+            (append (df-columns df) (list new-col)))))
     (make-data-frame (df-columns df)))
 
 ;;; --------------------------------------------------------------------------
@@ -304,6 +299,19 @@ sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons."
 (defun grouping-keys (g) (slot-value g 'keys))
 (defun grouping-df (g) (slot-value g 'df))
 (defun grouping-groups (g) (slot-value g 'groups))
+
+;; This build rejects keyword initargs on structure instances and does not
+;; accept defstruct slot options, so we build each struct with a no-arg
+;; make-instance followed by setf on slot-value.
+
+(defun %make-grouping (keys df groups)
+  "Build a GROUPING with the given KEYS, DF, and GROUPS. No-arg
+make-instance plus setf on slot-value, as above."
+  (let ((g (make-instance 'grouping)))
+    (setf (slot-value g 'keys) keys
+          (slot-value g 'df) df
+          (slot-value g 'groups) groups)
+    g))
 
 (defun group-by (df &rest keys)
   "Partition DF into groups by the values of the named KEY columns. Returns a
@@ -322,10 +330,7 @@ GROUPING object. Groups are returned in first-seen key order."
       (maphash #'(lambda (key val)
                    (push (cons key (sort (copy-list val) #'<)) out))
                 groups)
-      (make-instance 'grouping
-                    :keys key-syms
-                    :df df
-                    :groups (nreverse out)))))
+      (%make-grouping key-syms df (nreverse out)))))
 
 ;;; Aggregation primitives ----------------------------------------------------
 
@@ -387,10 +392,10 @@ aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
            (if columns-p
                (mapcar #'(lambda (c) (df-column df c)) columns)
                (remove-if-not
-		#'(lambda (col)
+                #'(lambda (col)
                     (and (numeric-p-type (col-type col))
-			 (not (member (col-name col) key-syms :test #'eq))))
-		df-cols)))
+                         (not (member (col-name col) key-syms :test #'eq))))
+                df-cols)))
          (fun-fn
            (lambda (col)
              (let ((f (if (hash-table-p fun)
@@ -400,28 +405,28 @@ aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
                    f
                    (or (gethash f *aggregations*)
                        (error "Unknown aggregation: ~A" f))))))
-	 (key-cols
+         (key-cols
            (mapcar #'(lambda (k)
                        (let ((col (df-column df k)))
                          (make-column
                           (col-name col)
                           (mapcar #'(lambda (grp)
-				      (elt (car grp)
+                                      (elt (car grp)
                                            (position (col-name col)
                                                      key-syms))))
                           group-list))))
            key-syms)
          (agg-cols
            (mapcar #'(lambda (tcol)
-		       (let ((f (funcall fun-fn tcol)))
+                       (let ((f (funcall fun-fn tcol)))
                          (make-column
                           (intern (format nil "~A-~A" (col-name tcol)
                                           (if (functionp f) "FN" (fun-name f))))
                           (mapcar #'(lambda (grp)
-				      (funcall f
-					       (mapcar #'(lambda (i)
+                                      (funcall f
+                                               (mapcar #'(lambda (i)
                                                            (col-ref tcol i))
-						       (cdr grp))))
+                                                        (cdr grp))))
                                   group-list))))
                    target-cols)))
     (make-data-frame (append key-cols agg-cols))))

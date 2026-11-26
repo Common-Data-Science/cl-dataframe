@@ -45,6 +45,33 @@ type already rules out NIL.")
 ;;; Construction
 ;;;
 
+;; This build rejects keyword initargs on structure instances and does not
+;; accept defstruct slot options, so we build each struct with a no-arg
+;; make-instance followed by setf on slot-value.
+
+(defun %column-initial-element (element-type)
+  "Return a value legal as an element of a vector of ELEMENT-TYPE. Used only
+to fill a freshly allocated vector before the real values are written in; it
+must satisfy the element type, not match any data."
+  (cond
+    ((eq element-type 't)             nil)    ; object: NIL is any object
+    ((consp element-type)            nil)    ; (member ...) lists: NIL is a member
+    ((eq element-type 'character)    #\Space) ; char vectors cannot hold NIL
+    ((eq element-type 'string)       "")
+    ((eq element-type 'single-float) 0.0s0)
+    ((eq element-type 'double-float) 0.0d0)
+    (t 0)))
+
+(defun %make-column (name type data &optional na-mask)
+  "Build a COLUMN with the given NAME, TYPE, DATA vector, and optional
+NA-MASK. No-arg make-instance plus setf on slot-value, as above."
+  (let ((col (make-instance 'column)))
+    (setf (slot-value col 'name) name
+          (slot-value col 'type) type
+          (slot-value col 'data) data
+          (slot-value col 'na-mask) na-mask)
+    col))
+
 (defun make-column (name data &key (type nil type-p) (na-mark *na*))
   "Build a COLUMN named NAME from a sequence DATA. When TYPE is not given
 the element type is inferred from DATA. Entries equal to NA-MARK, or NIL in a
@@ -57,10 +84,7 @@ non-:object column, become NA positions."
     (let* ((n (length data))
            (etype (type-element-type spec))
            (vec (make-array n :element-type etype
-                            :initial-element (if (or (eq etype 't)
-                                                    (eq etype 'character))
-                                                 nil
-                                                 0)))
+                            :initial-element (%column-initial-element etype)))
            (mask (make-array n :element-type '(unsigned-byte 8)
                              :initial-element 0))
            (src (coerce data 'vector)))
@@ -77,11 +101,7 @@ non-:object column, become NA positions."
                    (coerce-value x etype))))))
       ;; A column with no NAs does not need a mask at all.
       (let ((any-na (find 1 mask)))
-        (make-instance 'column
-                      :name name
-                      :type spec
-                      :data vec
-                      :na-mask (if any-na mask nil))))))
+        (%make-column name spec vec (if any-na mask nil))))))
 
 (defun col-length (col)
   "Return the number of rows in COL."
