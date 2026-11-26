@@ -32,7 +32,7 @@
                (:single-float single-float)
                (:double-float double-float)
                (:float double-float)))
-      (setf (gethash (car pair) tbl) (cdr pair)))
+      (setf (gethash (car pair) tbl) (cadr pair)))
     tbl)
   "Map from a TYPE-SPEC keyword to its array element type.")
 
@@ -48,7 +48,7 @@
                (integer :integer)
                (single-float :single-float)
                (double-float :double-float)))
-      (setf (gethash (car pair) tbl) (cdr pair)))
+      (setf (gethash (car pair) tbl) (cadr pair)))
     tbl)
   "Map from a Common Lisp element type to its TYPE-SPEC keyword.")
 
