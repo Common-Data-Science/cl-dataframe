@@ -42,6 +42,21 @@ type already rules out NIL.")
 (defun (setf col-na-mask) (v c) (setf (slot-value c 'na-mask) v))
 
 ;;; --------------------------------------------------------------------------
+;;; Name normalisation
+;;;
+;;; Public verbs accept a column name as either a symbol or a string. The one
+;;; place that turns a string into the canonical symbol used internally is
+;;; STRING-TO-SYMBOL; it is idempotent (a symbol is returned unchanged) so it
+;;; may be called unconditionally.
+
+(defun string-to-symbol (name)
+  "Normalise a column/frame NAME to a symbol: a symbol is returned unchanged,
+a string is interned (upcased) in the CL-DATAFRAME package."
+  (if (symbolp name)
+      name
+      (intern (string-upcase name) :cl-dataframe)))
+
+;;; --------------------------------------------------------------------------
 ;;; Construction
 ;;;
 
@@ -75,8 +90,9 @@ NA-MASK. No-arg make-instance plus setf on slot-value, as above."
 (defun make-column (name data &key (type nil type-p) (na-mark *na*))
   "Build a COLUMN named NAME from a sequence DATA. When TYPE is not given
 the element type is inferred from DATA. Entries equal to NA-MARK, or NIL in a
-non-:object column, become NA positions."
-  (let ((spec (if type-p
+non-:object column, become NA positions. NAME is normalised to a symbol."
+  (let ((name (string-to-symbol name))
+        (spec (if type-p
                   (if (type-specp type)
                       type
                       (error "Unknown type specification: ~A" type))
