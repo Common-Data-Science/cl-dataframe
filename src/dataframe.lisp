@@ -93,18 +93,19 @@ used. Errors if columns disagree in length."
   (df-names df))
 
 (defun df-column-p (df name)
-  "Return true when DF has a column named NAME (a symbol or string)."
+  "Return the column of DF named NAME (a symbol or string), or NIL if absent."
   (let* ((nm (if (stringp name)
                  (string-to-symbol name)
                  name))
-         (cols (find nm (df-names df) :test #'eq)))
-    cols))
+         (idx (position nm (df-names df) :test #'eq)))
+    (when idx
+      (nth idx (df-columns df)))))
 
 (defun df-column (df name)
   "Return the column of DF named NAME. Errors (UNKNOWN-COLUMN) if absent."
-  (let ((cols (df-column-p df name)))
-    (if cols
-        cols
+  (let ((col (df-column-p df name)))
+    (if col
+        col
         (error 'unknown-column :column name :frame df))))
 
 (defun df-row-count (df)
