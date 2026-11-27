@@ -42,22 +42,23 @@
   "Assert that evaluating FORM signals a condition of type TYPE (which
 defaults to ERROR). Integrates with FiveAM via IS so it appears in the
 test report. Returns T when an error of the expected type was signalled, NIL
-otherwise."
+otherwise. When TYPE is ERROR (the default) any signalled error suffices;
+otherwise the signalled condition must be of that type."
   (let ((signalled (gensym "SIGNALLED"))
-        (caught (gensym "CAUGHT")))
+        (caught (gensym "CAUGHT"))
+        (reason (format nil "Expected ~S to signal ~S" form type))
+        (type-check
+         (if (eq type 'error)
+             't
+             (list 'typep caught (list 'quote type)))))
     `(let ((,signalled nil)
            (,caught nil))
        (handler-case
            ,form
          (error (c)
           (setf ,signalled t ,caught c)))
-       (is (and ,signalled
-                (if (eq ,type 'error)
-                    t
-                    (typep ,caught ,type)))
-            "Expected ~S to signal ~S"
-            (quote ,form)
-            ,type))))
+       (is (and ,signalled ,type-check)
+           ,reason))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Type inference
