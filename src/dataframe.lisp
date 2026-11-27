@@ -115,8 +115,9 @@ used. Errors if columns disagree in length."
       0))
 
 (defun df-shape (df)
-  "Return (ROWS . COLS) for DF, R-style."
-  (cons (df-row-count df) (length (df-columns df))))
+  "Return (ROWS COLS) for DF, R-style: a two-element list, as R's dim()
+returns a two-element vector."
+  (list (df-row-count df) (length (df-columns df))))
 
 (defun row (df i &optional (columns nil columns-p))
   "Return the I-th row of DF as a list of values, in column order. With
