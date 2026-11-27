@@ -199,13 +199,13 @@ may be:
           (dotimes (i n)
             (when (funcall pred-or-mask (row df i))
               (push i out)))
-          (nreverse out))
+          (df-subset-rows df (nreverse out)))
         (let ((mask pred-or-mask))
           (dotimes (i n)
             (let ((v (row-truthy mask i)))
               (when (or (eq v t) (and (numberp v) (plusp v)))
                 (push i out))))
-          (nreverse out)))))
+          (df-subset-rows df (nreverse out))))))
 
 (defun row-truthy (mask i)
   "Return the i-th element of a boolean mask (list, vector, or bit vector)."
