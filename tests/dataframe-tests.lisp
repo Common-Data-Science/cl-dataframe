@@ -30,6 +30,36 @@
    '(:name :group :height)))
 
 ;;; --------------------------------------------------------------------------
+;;; should-error
+;;;
+;;; FiveAM 20241012 does not export a should-error macro, so we define a
+;;; small local one. It asserts that FORM signals a condition of the given
+;;; TYPE (default ERROR), and integrates with FiveAM via IS so the result
+;;; appears in the test report. Returns T when an error of the expected type
+;;; was signalled, NIL otherwise.
+
+(defmacro should-error (form &optional (type 'error))
+  "Assert that evaluating FORM signals a condition of type TYPE (which
+defaults to ERROR). Integrates with FiveAM via IS so it appears in the
+test report. Returns T when an error of the expected type was signalled, NIL
+otherwise."
+  (let ((signalled (gensym "SIGNALLED"))
+        (caught (gensym "CAUGHT")))
+    `(let ((,signalled nil)
+           (,caught nil))
+       (handler-case
+           ,form
+         (error (c)
+          (setf ,signalled t ,caught c)))
+       (is (and ,signalled
+                (if (eq ,type 'error)
+                    t
+                    (typep ,caught ,type)))
+            "Expected ~S to signal ~S"
+            (quote ,form)
+            ,type))))
+
+;;; --------------------------------------------------------------------------
 ;;; Type inference
 ;;;
 
