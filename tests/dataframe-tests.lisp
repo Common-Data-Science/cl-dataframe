@@ -126,7 +126,7 @@
   (let ((df (iris-frame)))
     (is (equal  5 (df-row-count df)))
     (is (equal  3 (second (df-shape df))))
-    (is (equal  '(name group height) (df-names df)))))
+    (is (equal  '(:name :group :height) (df-names df)))))
 
 (test df/row
   (let ((df (iris-frame)))
@@ -171,26 +171,26 @@
 
 (test select/single
   (let ((df (iris-frame)))
-    (is (equal  '(height) (df-names (select df :height))))))
+    (is (equal  '(:height) (df-names (select df :height))))))
 
 (test select/reorder
   (let ((df (iris-frame)))
-    (is (equal  '(height group name)
+    (is (equal  '(:height :group :name)
 		(df-names (select df :height :group :name))))))
 
 (test drop-columns
   (let ((df (iris-frame)))
-    (is (equal  '(group height)
+    (is (equal  '(:group :height)
 		(df-names (drop-columns df :name))))))
 
 (test rename
   (let ((df (iris-frame)))
-    (is (equal  '(label group height)
+    (is (equal  '(:label :group :height)
 		(df-names (rename df :name :label)))))
   ;; Original frame untouched.
   (let ((df (iris-frame)))
     (rename df :name :label)
-    (is (equal  '(name group height) (df-names df)))))
+    (is (equal  '(:name :group :height) (df-names df)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Verbs: mutating / adding columns
