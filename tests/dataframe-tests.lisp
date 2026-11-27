@@ -46,18 +46,17 @@ otherwise. When TYPE is ERROR (the default) any signalled error suffices;
 otherwise the signalled condition must be of that type."
   (let ((signalled (gensym "SIGNALLED"))
         (caught (gensym "CAUGHT"))
-        (reason (format nil "Expected ~S to signal ~S" form type))
-        (type-check
-         (if (eq type 'error)
-             't
-             (list 'typep caught (list 'quote type)))))
+        (reason (format nil "Expected ~S to signal ~S" form type)))
     `(let ((,signalled nil)
            (,caught nil))
        (handler-case
            ,form
          (error (c)
           (setf ,signalled t ,caught c)))
-       (is (and ,signalled ,type-check)
+       (is (and ,signalled
+                ,(if (eq type 'error)
+                     't
+                     `(typep ,caught (quote ,type))))
            ,reason))))
 
 ;;; --------------------------------------------------------------------------
