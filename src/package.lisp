@@ -30,6 +30,7 @@
    #:select #:drop-columns #:rename #:add-column #:mutate
    #:filter #:slice #:head #:tail #:rbind #:cbind
    #:group-by #:aggregate
+   #:grouping-keys #:grouping-df #:grouping-groups
    #:as-list-of-lists #:from-list-of-lists
    #:column-length-mismatch #:unknown-column
 
