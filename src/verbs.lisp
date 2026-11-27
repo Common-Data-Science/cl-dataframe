@@ -123,7 +123,7 @@ its columns are not modified."
 ;;; length as the frame) or a function of one argument (the row index) that
 ;;; returns a value.
 
-(defun column-from-producer (df name producer &optional type)
+(defun column-from-producer (df name producer &key type)
   "Materialise a column named NAME for DF from PRODUCER (a sequence or a
 function of the row index) and optional TYPE."
   (let* ((n (df-row-count df)))
@@ -132,7 +132,10 @@ function of the row index) and optional TYPE."
        (let ((vals (mapcar #'(lambda (i) (funcall producer i)) (iota n))))
          (make-column name vals :type (or type (infer-type vals)))))
       (t
-       (make-column name producer :type type)))))
+       ;; No type requested: let make-column infer it from the sequence.
+       (if type
+           (make-column name producer :type type)
+           (make-column name producer))))))
 
 (defun add-column (df name producer &key type)
   "Return a new frame with an additional column NAME, produced by PRODUCER (a

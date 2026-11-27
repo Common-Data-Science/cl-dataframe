@@ -138,19 +138,28 @@ INITIAL-ELEMENT."
 
 (defun coerce-value (value etype)
   "Coerce VALUE to the array element type ETYPE. NIL/NaN are handled by the
-caller; this function assumes VALUE is a present value. Specific element
-types must precede the catch-all (t) case, or etypecase would shadow them."
-  (etypecase etype
-    (string (if (stringp value) value (princ-to-string value)))
-    (character (coerce-to-char value))
-    ((member t nil)
+caller; this function assumes VALUE is a present value. ETYPE is a type
+specifier (e.g. 'string, 'double-float, or the list '(member t nil) for
+booleans), so we dispatch on the NAME, not on the runtime type of ETYPE; the
+catch-all (t) case must be last."
+  (cond
+    ((eq etype 'string)
+     (if (stringp value) value (princ-to-string value)))
+    ((eq etype 'character)
+     (coerce-to-char value))
+    ((and (consp etype) (eq (car etype) 'member))
+     ;; Boolean element type (the specifier '(member t nil)).
      (if (or (eq value t) (eq value nil))
          value
          (if (and (numberp value) (zerop value)) nil t)))
-    (fixnum (the fixnum (round value)))
-    (integer (the integer (round value)))
-    (single-float (the single-float (float value)))
-    (double-float (the double-float (float value)))
+    ((eq etype 'fixnum)
+     (the fixnum (round value)))
+    ((eq etype 'integer)
+     (the integer (round value)))
+    ((eq etype 'single-float)
+     (coerce value 'single-float))
+    ((eq etype 'double-float)
+     (coerce value 'double-float))
     (t value)))
 
 (defun coerce-value-to-spec (value spec)
@@ -170,7 +179,9 @@ NA marker and ignored."
   (let ((any-float nil) (any-single nil) (any-double nil)
         (any-integer nil) (any-fixnum nil) (any-char nil) (any-string nil)
         (any-boolean nil) (any-object nil))
-    (dolist (x sequence)
+    (dolist (x (if (vectorp sequence)
+                  (coerce sequence 'list)
+                  sequence))
       (unless (null x)
         (cond
           ((floatp x)
