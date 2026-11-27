@@ -262,8 +262,8 @@ column of length equal to their total length, preserving NAs."
             (let ((src (+ pos j)))
               (if (col-null-p col j)
                   (setf (aref mask src) 1)
-                  (setf (aref vec src) (col-ref col j))))))
-        (incf pos n)))
+                  (setf (aref vec src) (col-ref col j)))))
+          (incf pos n))))
     (%make-column name
                   type
                   vec
