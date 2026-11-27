@@ -176,9 +176,12 @@ otherwise the signalled condition must be of that type."
     'column-length-mismatch)))
 
 (test df/unknown-column-errors
-  (should-error
-   (df-column (iris-frame) :nope)
-   'unknown-column))
+      (signals unknown-column
+	       (df-column (iris-frame) :nope)))
+
+  ;; (should-error
+  ;;  (df-column (iris-frame) :nope)
+  ;;  'unknown-column))
 
 (test df/duplicate-names-error
   (should-error
@@ -241,10 +244,11 @@ otherwise the signalled condition must be of that type."
       (is (equal  "z" (col-ref (df-column out :label) 2))))))
 
 (test mutate/replace
-  (let ((df (iris-frame)))
-    (let ((out (mutate df :height #'(lambda (i)
-                                      (col-ref (df-column df :height) i))))))
-    (is (equal  50.0d0 (col-ref (df-column out :height) 4)))))
+      (let* ((df (iris-frame))
+	     (out (mutate df
+			  :height #'(lambda (i)
+				      (col-ref (df-column df :height) i)))))
+	(is (equal  50.0d0 (col-ref (df-column out :height) 4)))))
 
 (test mutate/add-and-replace
   (let ((df (iris-frame)))
