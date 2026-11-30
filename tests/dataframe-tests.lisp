@@ -309,10 +309,17 @@ otherwise the signalled condition must be of that type."
       (is (equal  '(1 2 3 4) (coerce (col-data (df-column out :a)) 'list))))))
 
 (test cbind
-  (let ((df (iris-frame)))
+  (let* ((df (iris-frame))
+         (orig-cols (df-columns df)))
     (let ((out (cbind df (make-column :one '(1 1 1 1 1)))))
+      ;; Result shape.
       (is (equal  4 (length (df-columns out))))
-      (is (equal  :one (find :one (df-names out)))))))
+      (is (equal  :one (find :one (df-names out))))
+      ;; Immutability: cbind returns a new frame and leaves the input frame
+      ;; and its column list untouched.
+      (is (not (eq df out)))
+      (is (equal  3 (length (df-columns df))))
+      (is (eq orig-cols (df-columns df))))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Grouping and aggregation
