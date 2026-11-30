@@ -271,20 +271,24 @@ column of length equal to their total length, preserving NAs."
 
 (defun cbind (df &rest cols)
   "Bind more columns to DF column-wise. Each element of COLS is a column, a
-sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons."
-  (dolist (spec cols)
-    (let ((new-col
-            (etypecase spec
-              (column spec)
-              (cons
-               (make-column (car spec) (cdr spec)))
-              (sequence
-               (make-column (intern (format nil "COL-~A"
-                                            (1+ (length (df-columns df))))
-                                    spec))))))
-      (setf (df-columns df)
-            (append (df-columns df) (list new-col)))))
-    (make-data-frame (df-columns df)))
+sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons. Returns a NEW
+frame; DF and its columns are not modified (copy-on-modify)."
+  ;; Accumulate the new column list in a local ACC built with APPEND
+  ;; (which copies, never mutating its inputs), so the input frame and its
+  ;; columns stay intact. The original frame DF is only read, never setf'd.
+  (let ((acc (df-columns df)))
+    (dolist (spec cols)
+      (let ((new-col
+              (etypecase spec
+                (column spec)
+                (cons
+                 (make-column (car spec) (cdr spec)))
+                (sequence
+                 (make-column (intern (format nil "COL-~A"
+                                              (1+ (length acc)))
+                                      spec))))))
+        (setf acc (append acc (list new-col)))))
+    (make-data-frame acc)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Grouping and aggregation
