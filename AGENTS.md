@@ -184,10 +184,22 @@ tests. All four are committed.
 
 ### Known latent issues (not yet a failing test)
 
-- **`#:aggregate` is exported but undefined** (function removed, `:export` entry
-  kept). Tidy the export list.
-- **`tv-make` / `typed-vector`** are exported but unused.
-- **`tests/run.lisp` header** still mentions "Roswell / `ros run`" — stale.
+- **`#:aggregate` is exported but undefined at runtime.** The function body is
+  still in `src/verbs.lisp` (line ~384) but is gated behind `#+NIL` (line ~383),
+  so it is never compiled — `(aggregate …)` signals `undefined function:
+  CL-DATAFRAME:AGGREGATE` — even though `#:aggregate` is still `:export`ed in
+  `src/package.lisp`. Its 5 tests are `#+NIL`-disabled too, and the body's
+  docstring has unbalanced parens (`:max),`), which is likely why it is gated.
+  Either re-enable it (fix the docstring, drop the `#+NIL`, re-enable the tests)
+  or drop it from `:export` and delete the gated body.
+- **`tv-length` / `tv-coerce` are exported but never defined.** `src/package.lisp`
+  `:export`s `#:tv-length` and `#:tv-coerce`, but only `tv-make`, `tv-data`, and
+  `tv-type` exist in `src/types.lisp`. Either define them or remove them from the
+  export list. (Note: `tv-make` / `typed-vector` are *used* internally, contrary
+  to the earlier "unused" note.)
+- **`tests/run.lisp` header** — the stale "Roswell / `ros run`" mention is fixed
+  in this proposal: the header now describes only the SBCL + `~/quicklisp`
+  invocation. Resolved when this change is approved.
 
 ## Working rules & approach
 

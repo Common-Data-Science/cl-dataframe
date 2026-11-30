@@ -1,14 +1,13 @@
 ;;;; tests/run.lisp - run the test suite; exit status 0 when all pass.
 ;;;;
-;;;; Works the same with both ways of running Lisp used here:
+;;;; Run it the way this project uses it:
 ;;;;   sbcl --non-interactive --load tests/run.lisp     (SBCL + ~/quicklisp)
-;;;;   ros run --load tests/run.lisp                    (Roswell)
 
 (unless (find-package :ql)
   (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
 
 ;; Any error ends the run with a failure status instead of waiting in the
-;; debugger (Roswell does not disable the debugger for --load).
+;; debugger (SBCL's --non-interactive does not stop in the debugger on error).
 (setf *debugger-hook*
       (lambda (condition hook)
         (declare (ignore hook))
