@@ -72,7 +72,7 @@ otherwise the signalled condition must be of that type."
   (is (equal :fixnum (infer-type '(1 2 3)))))
 
 (test type-inference/mixed-integer
-  (is (equal :integer (infer-type '(1 2 10000000000))))) ;; :fixnum ?? 
+  (is (equal :fixnum (infer-type '(1 2 10000000000))))) ;; 10000000000 is a fixnum on 64-bit
 
 (test type-inference/double
   (is (equal  :double-float (infer-type '(1.0d0 2.0d0)))))
@@ -93,7 +93,7 @@ otherwise the signalled condition must be of that type."
   (is (equal  :boolean (infer-type '(t nil)))))
 
 (test type-inference/object
-  (is (equal  :object (infer-type '(1 "x"))))) ;; :string ??
+  (is (equal  :string (infer-type '(1 "x"))))) ;; R-style widening to string
 
 (test type-inference/ignores-na
   (is (equal  :fixnum (infer-type '(1 nil 3)))))
