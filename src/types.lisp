@@ -119,12 +119,17 @@ arguments use, while still tolerating a raw element type."
       (type-element-type type)
       type))
 
-(defun tv-make (type &optional (size 0) initial-element)
-  "Return a typed vector of the given TYPE, SIZE and INITIAL-ELEMENT. TYPE is
-a type-spec keyword (e.g. :double-float, :object, :boolean) — matching the
-:type argument of the public API — or a raw array element type (e.g. t,
-'double-float, '(member t nil)); a spec keyword is resolved via
-type-element-type, a raw type is used as-is."
+(defun tv-make (type size initial-element)
+  "Return a typed vector of the given TYPE, SIZE and INITIAL-ELEMENT; all
+three are REQUIRED (there are no defaults). TYPE is a type-spec keyword
+(e.g. :double-float, :object, :boolean) — matching the :type argument of the
+public API — or a raw array element type (e.g. t, 'double-float,
+'(member t nil)); a spec keyword is resolved via type-element-type, a raw
+type is used as-is. SIZE is the element count (0 for an empty vector).
+INITIAL-ELEMENT is the value every slot is filled with, so it must ALWAYS be
+supplied: make-array coerces it to the element type, and an absent/nil
+default is valid only for the :object element type (t) — it would error for
+every other type. An empty vector is therefore (tv-make :object 0 nil)."
   (let* ((elem (%resolve-element-type type))
          (v (make-array size :element-type elem
                         :initial-element initial-element
@@ -150,11 +155,17 @@ vector TV. Equivalent to (length (tv-data TV))."
 ;;; A typed vector is the storage primitive a column is built from. Typical
 ;;; lifecycle:
 ;;;
-;;;   1. Build one at the right element type and size. tv-make accepts a
-;;;      type-spec keyword (preferred, matching the public API's :type), or a
-;;;      raw array element type:
+;;;   1. Build one at the right element type and size. tv-make takes three
+;;;      REQUIRED arguments — TYPE, SIZE and INITIAL-ELEMENT (there are no
+;;;      defaults). TYPE is a type-spec keyword (preferred, matching the public
+;;;      API's :type) or a raw array element type; SIZE is the element count
+;;;      (0 for an empty vector); INITIAL-ELEMENT fills every slot:
 ;;;        (tv-make :double-float 3 0.0d0)   ; spec keyword (recommended)
 ;;;        (tv-make 'double-float 3 0.0d0)   ; raw element type (also works)
+;;;        (tv-make :object     0 nil)       ; empty vector (size 0)
+;;;      INITIAL-ELEMENT must always be given: make-array coerces it to the
+;;;      element type, and a nil default is valid only for the :object (t)
+;;;      type, so it would error for every other type.
 ;;;
 ;;;   2. Inspect it with the accessors:
 ;;;        (tv-data tv)   -> the underlying CL vector

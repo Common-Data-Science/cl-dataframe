@@ -359,6 +359,13 @@ stored vectors are homogeneous. `coerce-value` dispatches on the type
 **name** (a `cond`/`eq`), not on the runtime type of the specifier — see
 *Common gotchas*.
 
+`tv-make` (the typed-vector constructor in `types.lisp`) takes three
+**required** arguments — `TYPE`, `SIZE` and `INITIAL-ELEMENT` — with no
+defaults. `INITIAL-ELEMENT` always exists: `make-array` coerces it to the
+element type, and an absent/nil default is valid only for the `:object`
+(`t`) type, so it would error for every other type. An empty vector is
+therefore `(tv-make :object 0 nil)`. There are no 1- or 2-arg forms.
+
 ## Build artifacts
 
 `src/*.fas` (ECL) and `src/*.fasl` (SBCL) are **compiled output, not source**.

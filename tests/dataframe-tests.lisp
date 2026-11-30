@@ -99,6 +99,159 @@ otherwise the signalled condition must be of that type."
   (is (equal  :fixnum (infer-type '(1 nil 3)))))
 
 ;;; --------------------------------------------------------------------------
+;;; Typed vectors (the storage primitive)
+;;;
+;;; A typed vector is a CL vector plus a declared element type. These tests
+;;; stay on the EXPORTED typed-vector API: tv-make, tv-data, tv-type,
+;;; tv-length, tv-coerce, plus the exported helpers type-element-type,
+;;; type-from-element-type, coerce-value and *all-types*. tv-from-list is a
+;;; local helper built from that exported surface so the test bodies read
+;;; cleanly.
+;;;
+;;; Note on data comparison: `equal` does not compare vector contents in this
+;;; build, so every underlying-vector comparison coerces to a list first
+;;; (and `equal` is applied to two lists).
+;;;
+
+(defun tv-from-list (type values)
+  "Test helper: a typed vector of type-spec TYPE filled from the elements of
+VALUES, built on the exported API (tv-make + setf on tv-data, element by
+element via coerce-value / type-element-type). Stays within the public
+typed-vector surface. VALUES may contain NA markers (nil), which are stored
+as-is."
+  (let* ((elem (type-element-type type))
+         (n (length values))
+         ;; tv-make requires an INITIAL-ELEMENT; supply a type-appropriate
+         ;; fill value from the first element (nil for an empty vector).
+         (init (if (zerop n) nil (coerce-value (elt values 0) elem)))
+         (tv (tv-make type n init))
+         (data (tv-data tv)))
+    (dotimes (i n)
+      (setf (aref data i) (coerce-value (elt values i) elem)))
+    tv))
+
+(test typed-vector/make-empty
+  ;; tv-make takes three REQUIRED arguments; an empty vector is size 0.
+  (let ((tv (tv-make :object 0 nil)))
+    (is (equal  t   (tv-type tv)))        ;; :object resolves to element type t
+    (is (equal  0   (tv-length tv)))
+    (is (equal  0   (length (tv-data tv))))
+    (is (equal  '()  (coerce (tv-data tv) 'list)))))
+
+(test typed-vector/initial-element-required
+  ;; Omitting INITIAL-ELEMENT (or SIZE) is a programming error: tv-make
+  ;; requires all three arguments.
+  (should-error (tv-make :object 3))
+  (should-error (tv-make :object)))
+
+(test typed-vector/make-size-and-initial-element
+  (let ((tv (tv-make :double-float 3 0.0d0)))
+    (is (equal  'double-float (tv-type tv)))
+    (is (equal  3 (tv-length tv)))
+    (is (equal  '(0.0d0 0.0d0 0.0d0) (coerce (tv-data tv) 'list)))))
+
+(test typed-vector/make-accepts-raw-element-type
+  ;; tv-make tolerates a raw array element type as well as a type-spec keyword.
+  (let ((tv (tv-make 'double-float 2 0.0d0)))
+    (is (equal  'double-float (tv-type tv)))
+    (is (equal  2 (tv-length tv)))))
+
+(test typed-vector/make-boolean-element-type
+  ;; :boolean resolves to the CL element type '(member t nil).
+  (let ((tv (tv-make :boolean 3 nil)))
+    (is (equal  '(member t nil) (tv-type tv)))
+    (is (equal  3 (tv-length tv)))))
+
+(test typed-vector/float-alias
+  ;; :float is an alias of :double-float.
+  (is (equal  'double-float (tv-type (tv-make :float 1 0.0d0)))))
+
+(test typed-vector/length-matches-data
+  (let ((tv (tv-from-list :fixnum '(1 2 3 4))))
+    (is (equal  4 (tv-length tv)))
+    (is (equal  4 (length (tv-data tv))))))
+
+(test typed-vector/type-homogeneous-data
+  (let ((tv (tv-from-list :double-float '(1 2 3))))
+    ;; tv-from-list coerces each element, so the stored data is homogeneous.
+    (is (equal  'double-float (tv-type tv)))
+    (is (equal  '(1.0d0 2.0d0 3.0d0) (coerce (tv-data tv) 'list)))))
+
+(test typed-vector/coerce-double-to-fixnum
+  (let* ((src (tv-from-list :double-float '(1.0d0 2.0d0 3.0d0)))
+         (out (tv-coerce src :fixnum)))
+    (is (equal  'fixnum (tv-type out)))
+    (is (equal  '(1 2 3) (coerce (tv-data out) 'list)))
+    ;; copy-on-modify: the source is untouched.
+    (is (equal  'double-float (tv-type src)))
+    (is (equal  '(1.0d0 2.0d0 3.0d0) (coerce (tv-data src) 'list)))))
+
+(test typed-vector/coerce-double-to-single
+  (let* ((src (tv-from-list :double-float '(1.0d0 2.0d0)))
+         (out (tv-coerce src :single-float)))
+    (is (equal  'single-float (tv-type out)))
+    (is (equal  2 (tv-length out)))))
+
+(test typed-vector/coerce-to-object
+  (let* ((src (tv-from-list :fixnum '(1 2)))
+         (out (tv-coerce src :object)))
+    (is (equal  t (tv-type out)))
+    (is (equal  2 (tv-length out)))))
+
+(test typed-vector/coerce-copy-on-modify
+  ;; Coercing must not mutate the source's underlying vector, nor share it.
+  (let* ((src (tv-from-list :double-float '(5.0d0 6.0d0)))
+         (src-data (tv-data src)))
+    (let ((out (tv-coerce src :object)))
+      (is (not (eq (tv-data out) src-data)))      ;; distinct vectors
+      (is (equal  '(5.0d0 6.0d0) (coerce src-data 'list))))))
+
+;;; --------------------------------------------------------------------------
+;;; Type-spec helpers
+;;;
+
+(test typed-vector/type-element-type
+  (is (equal  'double-float     (type-element-type :double-float)))
+  (is (equal  t                (type-element-type :object)))
+  (is (equal  'fixnum           (type-element-type :fixnum)))
+  (is (equal  '(member t nil)   (type-element-type :boolean)))
+  (is (equal  'double-float     (type-element-type :float))))
+
+(test typed-vector/type-element-type-unknown-errors
+  (should-error (type-element-type :bogus)))
+
+(test typed-vector/type-from-element-type
+  (is (equal  :object       (type-from-element-type 't)))
+  (is (equal  :fixnum       (type-from-element-type 'fixnum)))
+  (is (equal  :double-float (type-from-element-type 'double-float)))
+  (is (equal  :boolean      (type-from-element-type '(member t nil)))))
+
+(test typed-vector/all-types
+  ;; *all-types* is the canonical set of recognised type-specs (9 entries,
+  ;; including the :float alias).
+  (is (equal  9 (length *all-types*)))
+  (is (member :fixnum *all-types* :test 'equal))
+  (is (member :float  *all-types* :test 'equal)))
+
+(test typed-vector/coerce-value-string
+  (is (equal  "5" (coerce-value 5 'string)))
+  (is (equal  "x" (coerce-value "x" 'string))))
+
+(test typed-vector/coerce-value-char
+  (is (equal  #\a (coerce-value "ab" 'character)))
+  (is (equal  #\z (coerce-value #\z 'character))))
+
+(test typed-vector/coerce-value-boolean
+  (is (equal  t   (coerce-value 1 '(member t nil))))
+  (is (equal  nil (coerce-value 0 '(member t nil))))
+  (is (equal  nil (coerce-value nil '(member t nil)))))
+
+(test typed-vector/coerce-value-numbers
+  (is (equal  3        (coerce-value 2.9 'fixnum)))
+  (is (equal  3.0d0    (coerce-value 3 'double-float)))
+  (is (equal  1.0s0    (coerce-value 1 'single-float))))
+
+;;; --------------------------------------------------------------------------
 ;;; Columns and NA handling
 ;;;
 
