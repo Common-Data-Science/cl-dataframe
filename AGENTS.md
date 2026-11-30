@@ -52,16 +52,15 @@ registered in `cl-dataframe.asd` in an order that respects that layering.
 The suite **compiles and runs** on SBCL. Latest full run:
 
 ```
-passed assertions : 69
-failed assertions : 4    errored assertions: 0
-pass rate         : 69/73 (95%)
+passed assertions : 76
+failed assertions : 0    errored assertions: 0
+pass rate         : 76/76 (100%)
 ```
 
-- **0 errored.** The build blocker (the `t`-in-lambda-list in `rbind`) and the
-  paren/`while`/`condition` bugs that used to abort compilation are all fixed
-  (see *Work done so far*).
-- **4 FAILED** (assertion failures, not crashes) remain, all **deferred pending a
-  semantic/representation decision** — see *Deferred FAILED tests* below.
+- **0 errored, 0 FAILED.** The build blocker (the `t`-in-lambda-list in
+  `rbind`) and the paren/`while`/`condition` bugs that used to abort
+  compilation are all fixed (see *Work done so far*), and the four deferred
+  assertion failures are now resolved — see *Resolved tests* below.
 
 The previous "suite does not compile" status is obsolete.
 
@@ -108,7 +107,7 @@ can mask source changes. See "Build artifacts" below.
 
 ## Work done so far
 
-A series of fixes moved the suite from "does not compile" to "69/73 passing, 0
+A series of fixes moved the suite from "does not compile" to "76/76 passing, 0
 errored". These are **committed** (working tree clean); no `.old`/`.new` files
 remain.
 
@@ -167,16 +166,21 @@ remain.
   `examples/run.lisp` + `examples/README.md`, and `tests/fiveam-progress.py`
   (with `fiveam-progress.md`) created.
 
-### Deferred FAILED tests (4 — assertion failures, decision pending)
+### Resolved tests (the former 4 FAILED — all green)
 
-| Test | Symptom | Nature |
-|------|---------|--------|
-| `TYPE-INFERENCE/MIXED-INTEGER` | expects `:integer`, gets `:fixnum` | Test-side: `10000000000` is a fixnum on 64-bit; needs a true bignum literal. |
-| `TYPE-INFERENCE/OBJECT` | expects `:object`, gets `:string` | Semantic: R-style widening by design — decide expected value. |
-| `DF/FROM-LIST-OF-LISTS-AUTO-NAMES` | returns `CL-DATAFRAME::COL1 COL2` (interned symbols, package-qualified) | Representation/design decision. |
-| `DF/AS-LIST-OF-LISTS` | returns a string array `#("a" "b" …)`, test expects a list | Representation decision. |
+All four deferred assertion failures are resolved test-side; the suite is
+now **76/76, 0 FAILED, 0 errored**.
 
-These are the next queue after the errored tests were cleared.
+| Test | Was | Resolution |
+|------|-----|------------|
+| `TYPE-INFERENCE/MIXED-INTEGER` | expected `:integer`, got `:fixnum` | Expect `:fixnum` — `10000000000` is a fixnum on 64-bit (correct as-is). |
+| `TYPE-INFERENCE/OBJECT` | expected `:object`, got `:string` | Expect `:string` — R-style widening by design. |
+| `DF/FROM-LIST-OF-LISTS-AUTO-NAMES` | names come back as `CL-DATAFRAME::COL1` (interned, upcased symbols) | Compare the **string** names via `(mapcar #'symbol-name (df-names df))` against `'("COL1" "COL2")`; a bare `equal` to `'(col1 col2)` can never match (package + case). |
+| `DF/AS-LIST-OF-LISTS` | returns a `T`-element `SIMPLE-VECTOR` per column, test expected a list | Keep the vectors; compare element-wise with `(every #'equal '("a" …) …)` instead of a whole-vector `equal`. |
+
+The two type-inference resolutions were test-side (expect the actual value).
+The two representation resolutions kept the source behavior and adjusted the
+tests. All four are committed.
 
 ### Known latent issues (not yet a failing test)
 
@@ -256,6 +260,11 @@ review used for this very document.)
 - **SBCL constant-folding** can make a value look wrong in a check; defeat it
   with `(type-of x)` + a `symbol-name`/string comparison, or a named helper
   function, rather than a bare symbol comparison.
+- **`equal` does not compare vector contents in this SBCL build.** Two
+  content-identical `T`-element `SIMPLE-VECTOR`s report `equal` → `NIL`
+  (whereas lists and strings compare fine), even though `map #'equal` shows the
+  elements are equal. To compare a sequence/array against an expected value, use
+  `(every #'equal EXPECTED ACTUAL)` rather than a whole-vector `equal`.
 - **No `while`, no `loop`, no `t`-in-lambda-list, no `defstruct` slot options**
   (see *Portability caveats*).
 

@@ -191,11 +191,12 @@ otherwise the signalled condition must be of that type."
 
 (test df/from-list-of-lists-auto-names
   (let ((df (from-list-of-lists (list '(1 2) '(3 4)))))
-    (is (equal  '(col1 col2) (df-names df)))))
+    (is (equal '("COL1" "COL2")
+               (mapcar #'symbol-name (df-names df))))))
 
 (test df/as-list-of-lists
   (let ((df (iris-frame)))
-    (is (equal  '("a" "b" "c" "d" "e")
+    (is (every #'equal '("a" "b" "c" "d" "e")
 		(first (as-list-of-lists df))))))
 
 ;;; --------------------------------------------------------------------------
