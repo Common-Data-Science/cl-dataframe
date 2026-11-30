@@ -76,28 +76,26 @@ used. Errors if columns disagree in length."
       (error "Names list (length ~A) must match columns (length ~A)"
              (length names) (length columns)))
     (check-equal-lengths columns)
-    ;; Normalise names to symbols for fast lookup.
-    (let ((sym-names (mapcar (lambda (nm)
-                               (if (symbolp nm) nm (string-to-symbol nm)))
-                             names)))
-      (unless (= (length (remove-duplicates sym-names)) (length sym-names))
-        (error "Duplicate column names: ~{~A~^, ~}" sym-names))
-      (%make-data-frame columns sym-names))))
+    ;; Normalise names to strings for lookup.
+    (let ((norm-names (mapcar #'coerce-name names)))
+      (unless (= (length (remove-duplicates norm-names :test 'equal))
+                 (length norm-names))
+        (error "Duplicate column names: ~{~A~^, ~}" norm-names))
+      (%make-data-frame columns norm-names))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Accessors
 ;;;
 
 (defun df-names-as-list (df)
-  "Return the column names of DF as a list of symbols."
+  "Return the column names of DF as a list of strings."
   (df-names df))
 
 (defun df-column-p (df name)
-  "Return the column of DF named NAME (a symbol or string), or NIL if absent."
-  (let* ((nm (if (stringp name)
-                 (string-to-symbol name)
-                 name))
-         (idx (position nm (df-names df) :test #'eq)))
+  "Return the column of DF named NAME (a symbol or string), or NIL if absent.
+Names are compared case-sensitively."
+  (let* ((nm (coerce-name name))
+         (idx (position nm (df-names df) :test 'equal)))
     (when idx
       (nth idx (df-columns df)))))
 

@@ -11,6 +11,25 @@ Epic C for the design notes preserved from that attempt.
 
 ---
 
+## DECISIONS (locked — enforced, do not re-litigate)
+
+These are settled choices. Each is backed by a test so a future change is
+caught rather than allowed to drift. *Do not* reopen these without an explicit
+user request; they are requirements, not open questions.
+
+- **D-REPR — `df-names` returns a LIST.** `df-names` (src/dataframe.lisp:16)
+  returns the `names` slot, which `make-data-frame` fills with
+  `(mapcar #'coerce-name …)` — a **list of strings**, NOT a vector. A vector
+  (`#(…)`) would be more R-like (`names()` is a character vector) but is
+  deliberately rejected: `equal` is type-sensitive, so a list-vs-vector
+  mismatch silently breaks every `df-names` comparison. Enforced by the
+  `df/names-is-a-list` test in tests/dataframe-tests.lisp, which asserts
+  `(listp (df-names df))` and `(not (vectorp (df-names df)))`.
+  *Decided this session; the 7 `df-names` expectations were moved from vector
+  literals `#(…)` to list literals `'(...)` accordingly.*
+
+---
+
 ## Epic A — Column names as strings, accessed by string or number (this release)
 
 Motivation: the current model normalizes names to **symbols** via

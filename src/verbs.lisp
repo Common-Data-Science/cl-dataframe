@@ -33,15 +33,14 @@
 
 (defun find-rename (pairs nm)
   "Given a flat (OLD NEW OLD NEW ...) list PAIRS, return the new name for NM
-(a symbol), or NIL if NM is not renamed. OLD/NEW may be symbols or strings."
+(a name), or NIL if NM is not renamed. OLD/NEW may be symbols or strings; names
+are compared case-sensitively (:test 'equal)."
   (do ((p pairs (cddr p)))
       ((null p) nil)
-    (let* ((old (car p))
-           (new (cadr p))
-           (old-sym (if (stringp old) (string-to-symbol old) old)))
-      (when (eq nm old-sym)
-        (return
-          (if (stringp new) (string-to-symbol new) new))))))
+    (let* ((old (coerce-name (car p)))
+           (new (coerce-name (cadr p))))
+      (when (string= nm old)
+        (return new)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Internal helpers
@@ -80,12 +79,10 @@ type and its NA mask."
 
 (defun df-without-columns (df names)
   "Return DF with the named columns removed."
-  (let ((sym-names (mapcar #'(lambda (n)
-                               (if (stringp n) (string-to-symbol n) n))
-                           names)))
+  (let ((str-names (mapcar #'coerce-name names)))
     (make-data-frame
      (remove-if #'(lambda (col)
-                    (member (col-name col) sym-names :test #'eq))
+                    (member (col-name col) str-names :test 'equal))
                 (df-columns df)))))
 
 ;;; --------------------------------------------------------------------------
@@ -284,11 +281,10 @@ frame; DF and its columns are not modified (copy-on-modify)."
                 (cons
                  (make-column (car spec) (cdr spec)))
                 (sequence
-                 (make-column (intern (format nil "COL-~A"
-                                              (1+ (length acc)))
-                                      spec))))))
+                 (make-column (format nil "COL-~A" (1+ (length acc)))
+                              spec))))))
         (setf acc (append acc (list new-col)))))
-    (make-data-frame acc)))
+    (make-data-frame acc))
 
 ;;; --------------------------------------------------------------------------
 ;;; Grouping and aggregation

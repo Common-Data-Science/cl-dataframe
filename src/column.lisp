@@ -21,7 +21,7 @@ type already rules out NIL.")
 
 ;;; Column storage.
 ;;;
-;;;   NAME      - the column's name (a symbol or string).
+;;;   NAME      - the column's name (a string; normalised via COERCE-NAME).
 ;;;   TYPE      - a type-spec keyword (see types.lisp).
 ;;;   DATA      - the underlying typed vector; (length DATA) is the column
 ;;;               length.
@@ -45,16 +45,23 @@ type already rules out NIL.")
 ;;; Name normalisation
 ;;;
 ;;; Public verbs accept a column name as either a symbol or a string. The one
-;;; place that turns a string into the canonical symbol used internally is
-;;; STRING-TO-SYMBOL; it is idempotent (a symbol is returned unchanged) so it
-;;; may be called unconditionally.
+;;; place that reduces either to the canonical name used internally is
+;;; COERCE-NAME: a string is used as-is and a symbol is coerced via
+;;; SYMBOL-NAME. It is idempotent (a string is returned unchanged) so it may be
+;;; called unconditionally. Names are compared CASE-SENSITIVELY (:test 'equal),
+;;; so a keyword coerces to its upcase name (":group" -> "GROUP"), distinct
+;;; from the lowercase string "group".
 
-(defun string-to-symbol (name)
-  "Normalise a column/frame NAME to a symbol: a symbol is returned unchanged,
-a string is interned (upcased) in the CL-DATAFRAME package."
+(defun coerce-name (name)
+  "Normalise a column/frame NAME to a string: a symbol is coerced via
+SYMBOL-NAME, a string is returned unchanged. This is the single point where a
+symbol may reach the name model, so it is the only coercion site in the
+library. Names are compared case-sensitively (:test 'equal)."
   (if (symbolp name)
-      name
-      (intern (string-upcase name) :cl-dataframe)))
+      (symbol-name name)
+      (if (stringp name)
+          name
+          (error "Invalid column name: ~A" name))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Construction
@@ -90,8 +97,8 @@ NA-MASK. No-arg make-instance plus setf on slot-value, as above."
 (defun make-column (name data &key (type nil type-p) (na-mark *na*))
   "Build a COLUMN named NAME from a sequence DATA. When TYPE is not given
 the element type is inferred from DATA. Entries equal to NA-MARK, or NIL in a
-non-:object column, become NA positions. NAME is normalised to a symbol."
-  (let ((name (string-to-symbol name))
+non-:object column, become NA positions. NAME is normalised to a string."
+  (let ((name (coerce-name name))
         (spec (if type-p
                   (if (type-specp type)
                       type

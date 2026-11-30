@@ -257,7 +257,7 @@ as-is."
 
 (test column/basic
   (let ((c (make-column :x '(1 2 3))))
-    (is (equal  :x (col-name c)))
+    (is (equal  "X" (col-name c)))
     (is (equal  :fixnum (col-type c)))
     (is (equal  3 (col-length c)))
     (is (equal  1 (col-ref c 0)))
@@ -309,7 +309,17 @@ as-is."
   (let ((df (iris-frame)))
     (is (equal  5 (df-row-count df)))
     (is (equal  3 (second (df-shape df))))
-    (is (equal  '(:name :group :height) (df-names df)))))
+    (is (equal  '("NAME" "GROUP" "HEIGHT") (df-names df)))))
+
+;; DECISION (Epic A, Q-REPR): df-names returns a LIST of strings, not a
+;; vector. This test locks that in so a future change to a vector
+;; representation is caught here rather than silently breaking every
+;; df-names comparison. A vector would be more R-like (names() is a
+;; character vector) but is deliberately NOT the chosen representation.
+(test df/names-is-a-list
+  (let ((df (iris-frame)))
+    (is (listp (df-names df)))
+    (is (not (vectorp (df-names df))))))
 
 (test df/row
   (let ((df (iris-frame)))
@@ -344,8 +354,8 @@ as-is."
 
 (test df/from-list-of-lists-auto-names
   (let ((df (from-list-of-lists (list '(1 2) '(3 4)))))
-    (is (equal '("COL1" "COL2")
-               (mapcar #'symbol-name (df-names df))))))
+    (is (equal  '("COL1" "COL2")
+               (df-names df)))))
 
 (test df/as-list-of-lists
   (let ((df (iris-frame)))
@@ -358,26 +368,26 @@ as-is."
 
 (test select/single
   (let ((df (iris-frame)))
-    (is (equal  '(:height) (df-names (select df :height))))))
+    (is (equal  '("HEIGHT") (df-names (select df :height))))))
 
 (test select/reorder
   (let ((df (iris-frame)))
-    (is (equal  '(:height :group :name)
+    (is (equal  '("HEIGHT" "GROUP" "NAME")
 		(df-names (select df :height :group :name))))))
 
 (test drop-columns
   (let ((df (iris-frame)))
-    (is (equal  '(:group :height)
+    (is (equal  '("GROUP" "HEIGHT")
 		(df-names (drop-columns df :name))))))
 
 (test rename
   (let ((df (iris-frame)))
-    (is (equal  '(:label :group :height)
+    (is (equal  '("LABEL" "GROUP" "HEIGHT")
 		(df-names (rename df :name :label)))))
   ;; Original frame untouched.
   (let ((df (iris-frame)))
     (rename df :name :label)
-    (is (equal  '(:name :group :height) (df-names df)))))
+    (is (equal  '("NAME" "GROUP" "HEIGHT") (df-names df)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Verbs: mutating / adding columns
@@ -394,7 +404,7 @@ as-is."
 (test add-column/sequence
   (let ((df (iris-frame)))
     (let ((out (add-column df :label '("x" "y" "z" "w" "v"))))
-      (is (equal  :label (find :label (df-names out))))
+      (is (equal  "LABEL" (find "LABEL" (df-names out) :test 'equal)))
       (is (equal  "z" (col-ref (df-column out :label) 2))))))
 
 (test mutate/replace
@@ -468,7 +478,7 @@ as-is."
     (let ((out (cbind df (make-column :one '(1 1 1 1 1)))))
       ;; Result shape.
       (is (equal  4 (length (df-columns out))))
-      (is (equal  :one (find :one (df-names out))))
+      (is (equal  "ONE" (find "ONE" (df-names out) :test 'equal)))
       ;; Immutability: cbind returns a new frame and leaves the input frame
       ;; and its column list untouched.
       (is (not (eq df out)))

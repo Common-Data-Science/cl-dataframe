@@ -42,13 +42,12 @@ NAME-MAX, when a positive integer, limits the printed header column width."
          (shown (min n rows))
          (hdrs
           (mapcar #'(lambda (col)
-                     (format nil "~A (~A)"
-                             (if name-max-p
-                                 (subseq (symbol-name (col-name col))
-                                         0 (min name-max
-                                                (length (symbol-name (col-name col)))))
-                                 (symbol-name (col-name col)))
-                             (col-type col)))
+                     (let ((nm (col-name col)))
+                       (format nil "~A (~A)"
+                               (if name-max-p
+                                   (subseq nm 0 (min name-max (length nm)))
+                                   nm)
+                               (col-type col))))
                   cols))
          (widths
           (mapcar #'(lambda (col h)
@@ -78,7 +77,7 @@ NAME-MAX, when a positive integer, limits the printed header column width."
   (let ((*print-pretty* nil))
     (format stream "#<data-frame ~A x ~A: ~A>"
             (df-row-count df) (length (df-columns df))
-            (mapcar #'symbol-name (df-names df)))
+            (mapcar #'identity (df-names df)))
     (print-data-frame df stream)))
 
 (defmethod print-object ((g grouping) stream)
