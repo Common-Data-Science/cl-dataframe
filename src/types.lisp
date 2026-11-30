@@ -62,10 +62,12 @@
   (member spec *all-types* :test 'equal))
 
 (defun type-from-element-type (etype)
-  "Return the type-spec for a Common Lisp element type ETYPES, or NIL if
-unknown."
-  (let* ((etype (if (atom etype) etype (etype-spec etype)))
-         (spec (gethash etype *element-type-to-spec*)))
+  "Return the type-spec for a Common Lisp element type ETYPE, or :object if
+unknown. The lookup table is keyed by raw element types (t, string,
+character, (member t nil), fixnum, integer, single-float, double-float), so
+ETYPE is looked up directly. (The original code normalised non-atom element
+types through etype-spec, which is not available in this build.)"
+  (let* ((spec (gethash etype *element-type-to-spec*)))
     (or spec
         (and (consp etype) (type-specp etype))
         (and (eq etype 't) :object)
@@ -105,13 +107,29 @@ make-instance plus setf on slot-value, as above."
           (slot-value tv 'element-type) element-type)
     tv))
 
-(defun tv-make (element-type &optional (size 0) initial-element)
-  "Return a typed vector with the given ELEMENT-TYPE, SIZE and
-INITIAL-ELEMENT."
-  (let ((v (make-array size :element-type element-type
-                       :initial-element initial-element
-                       :adjustable nil)))
-    (%make-typed-vector v element-type)))
+(defun %resolve-element-type (type)
+  "Return the array element type denoted by TYPE. TYPE may be a type-spec
+keyword (:object :string :char :boolean :fixnum :integer :single-float
+:double-float, with :float an alias for :double-float), resolved via
+type-element-type, or a raw array element type (e.g. t, 'double-float,
+'(member t nil)), which is returned unchanged. This lets the typed-vector
+constructors accept the same type-spec keyword the public API's :type
+arguments use, while still tolerating a raw element type."
+  (if (type-specp type)
+      (type-element-type type)
+      type))
+
+(defun tv-make (type &optional (size 0) initial-element)
+  "Return a typed vector of the given TYPE, SIZE and INITIAL-ELEMENT. TYPE is
+a type-spec keyword (e.g. :double-float, :object, :boolean) — matching the
+:type argument of the public API — or a raw array element type (e.g. t,
+'double-float, '(member t nil)); a spec keyword is resolved via
+type-element-type, a raw type is used as-is."
+  (let* ((elem (%resolve-element-type type))
+         (v (make-array size :element-type elem
+                        :initial-element initial-element
+                        :adjustable nil)))
+    (%make-typed-vector v elem)))
 
 (defun tv-data (tv)
   "Return the underlying vector of a typed vector."
@@ -121,6 +139,36 @@ INITIAL-ELEMENT."
   "Return the declared element type of a typed vector."
   (typed-vector-element-type tv))
 
+(defun tv-length (tv)
+  "Return the length (number of elements) of the underlying vector of typed
+vector TV. Equivalent to (length (tv-data TV))."
+  (length (tv-data tv)))
+
+;;; --------------------------------------------------------------------------
+;;; Usage
+;;;
+;;; A typed vector is the storage primitive a column is built from. Typical
+;;; lifecycle:
+;;;
+;;;   1. Build one at the right element type and size. tv-make accepts a
+;;;      type-spec keyword (preferred, matching the public API's :type), or a
+;;;      raw array element type:
+;;;        (tv-make :double-float 3 0.0d0)   ; spec keyword (recommended)
+;;;        (tv-make 'double-float 3 0.0d0)   ; raw element type (also works)
+;;;
+;;;   2. Inspect it with the accessors:
+;;;        (tv-data tv)   -> the underlying CL vector
+;;;        (tv-type tv)   -> the declared element type
+;;;        (tv-length tv) -> the number of elements
+;;;
+;;;   3. Materialise a homogeneous vector at a new type, leaving TV untouched:
+;;;        (tv-coerce tv :fixnum)   -> a fresh :fixnum typed vector, every
+;;;                                     element coerced (see tv-coerce below).
+;;;
+;;; A typed vector does NOT track nulls: NA handling lives on the column, via
+;;; an NA mask (see column.lisp / *na*). tv-coerce therefore operates only on
+;;; stored values and knows nothing about NA.
+;;;
 ;;; --------------------------------------------------------------------------
 ;;; Coercion of a single value to an element type
 ;;;
@@ -165,6 +213,42 @@ catch-all (t) case must be last."
 (defun coerce-value-to-spec (value spec)
   "Coerce VALUE to the element type of type-spec SPEC."
   (coerce-value value (type-element-type spec)))
+
+;;; --------------------------------------------------------------------------
+;;; Coercion of a whole typed vector
+;;;
+;;; tv-coerce is the vector-level analogue of coerce-value / coerce-value-to-spec:
+;;; it coerces every element of a typed vector to a target type, returning a
+;;; fresh typed vector and leaving the source untouched (copy-on-modify).
+
+(defun tv-coerce (tv target)
+  "Return a NEW typed vector whose elements are TV's elements coerced to
+TARGET, leaving TV and its underlying vector untouched (copy-on-modify).
+
+TARGET is a type-spec keyword (:object :string :char :boolean :fixnum
+:integer :single-float :double-float, with :float an alias for :double-float);
+this matches the :type argument of make-column / add-column / mutate, so the
+family stays consistent. The target's array element type is resolved via
+type-element-type. Each element is coerced individually with
+coerce-value-to-spec, so the result vector is homogeneous under the target's
+element type.
+
+NA handling: a typed vector does not track nulls (that lives on the column,
+with an NA mask), so this function operates on stored values only and knows
+nothing about NA. Coerce a column's data through tv-coerce only when that
+column has no NAs, or supply NA-free values.
+
+Example:
+  (let ((v (tv-make :double-float 3 0.0d0)))
+    (tv-coerce v :fixnum))   ; a :fixnum typed vector"
+  (let* ((elem (type-element-type target))
+         (len (tv-length tv))
+         (out (make-array len :element-type elem :adjustable nil))
+         (src (tv-data tv)))
+    (dotimes (i len)
+      (setf (aref out i)
+            (coerce-value-to-spec (aref src i) target)))
+    (%make-typed-vector out elem)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Type inference
