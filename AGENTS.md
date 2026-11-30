@@ -150,6 +150,12 @@ remain.
   index list.
 - **`concatenate-columns` (`rbind`/`cbind`)** — a `(incf pos n)` lived outside
   the `let` that bound `n`; moved inside the binding.
+- **`cbind` copy-on-modify** — `cbind` previously rebuilt via
+  `(setf (df-columns df) …)` on the input frame, a real immutability violation
+  (the documented "exception"). It now accumulates the result in a local list
+  built with `append` (which copies) and returns a fresh frame via
+  `make-data-frame`; the input frame and its columns are left untouched. A test
+  in `tests/dataframe-tests.lisp` (the `cbind` test) asserts this.
 - **Grouping accessors exported** — `#:grouping-keys`, `#:grouping-df`,
   `#:grouping-groups` added to `:export` in `src/package.lisp`.
 - **`should-error`** — defined as a ~12-line local macro in the test file (FiveAM
@@ -174,9 +180,6 @@ These are the next queue after the errored tests were cleared.
 
 ### Known latent issues (not yet a failing test)
 
-- **`cbind` mutates its input.** It rebuilds by `(setf (df-columns df) …)` on the
-  original frame, violating the immutability contract (it was the documented
-  exception, but a true violation). Flagged for a copy-on-modify fix.
 - **`#:aggregate` is exported but undefined** (function removed, `:export` entry
   kept). Tidy the export list.
 - **`tv-make` / `typed-vector`** are exported but unused.
@@ -283,9 +286,10 @@ review used for this very document.)
   `column.lisp` / `dataframe.lisp`). Do **not** use keyword initargs — they are
   rejected on ECL.
 - **Immutability**: verbs return **new** data frames; they must not mutate the
-  input frame or its columns. `cbind` is the one exception — it rebuilds but
-  (currently) operates on the original; flag it for copy-on-modify. Preserve
-  this contract when adding verbs.
+  input frame or its columns. This holds for `cbind` too: it accumulates its
+  result in a local list and builds a fresh frame (copy-on-modify), never
+  `setf`-ing the input — the `cbind` test asserts the input frame and its
+  column list are left untouched. Preserve this contract when adding verbs.
 - **Error signaling**: use the existing conditions `column-length-mismatch`
   and `unknown-column` (defined in `dataframe.lisp`) where applicable; otherwise
   `error` with a `~A` format string.
