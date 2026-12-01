@@ -52,20 +52,18 @@ registered in `cl-dataframe.asd` in an order that respects that layering.
 The suite **compiles and runs** on SBCL. Latest full run:
 
 ```
-passed assertions : 124
-failed assertions : 0    errored assertions: 1
-pass rate         : 124/125 (99%)
+passed assertions : 129
+failed assertions : 0    errored assertions: 0
+pass rate         : 129/129 (100%)
 ```
 
-- **0 FAILED, 1 ERRORED.** The single remaining error is `CBIND` — a subtle
-  paren bug (its `defun` balances, but one extra `)` closes the `dolist` early
-  so its `setf` body sits outside the inner `let` and `new-col` is unbound).
-  Not yet fixed; see *Known latent issues*.
+- **0 FAILED, 0 ERRORED.** The suite is green. The last blocker — the `cbind`
+  paren bug — is fixed: the `setf` now sits inside the inner `let` and the stray
+  `)` is dropped (verified functionally and by the `cbind` test).
 - The **A.2 name-migration is complete**: `mutate` and `group-by` now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`), so
   `string-to-symbol` is no longer referenced anywhere in `src/` (now dead code —
-  a small cleanup candidate). The earlier `mutate/replace` and
-  `mutate/add-and-replace` errors are resolved.
+  a small cleanup candidate).
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved. `#:aggregate` is still gated
   behind `#+NIL` (Epic C, paused).
@@ -195,30 +193,26 @@ tests. All four are committed.
 
 ### Current state (high level)
 
-- **Epic A is PARTIALLY landed** (committed as "Epic A (partial): string column
-  names; `df-names` returns a list"). `coerce-name` (`column.lisp`) now
+- **Epic A is landed through A.2** (commits `4c209d8` partial + `493e0be`
+  `mutate` + `e25d113` `group-by`). `coerce-name` (`column.lisp`) now
   normalises a symbol-or-string to a **string** and is used in `make-column`,
-  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, and
-  `add-column`. `df-names` returns a **list of strings** (decision **D-REPR**,
-  enforced by the `df/names-is-a-list` test).
+  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, `add-column`,
+  **and `mutate`/`group-by`**. `df-names` returns a **list of strings**
+  (decision **D-REPR**, enforced by the `df/names-is-a-list` test).
 - **The A.2 verbs migration is COMPLETE** (commits `493e0be`, `e25d113`):
   `mutate` and `group-by` now use `coerce-name` + `:test 'equal`, and
   `string-to-symbol` is no longer referenced in `src/` (dead code, a cleanup
-  candidate). The only remaining blocker is the `cbind` paren bug (Step 2, a
-  separate proposal).
+  candidate). The `cbind` paren bug is now fixed too, so the suite is green
+  (129/129); no blocker remains.
 - **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
   `#+NIL` (Epic C paused).
 
 ## Known latent issues (not yet a failing test)
 
-- **`cbind` paren bug (the only remaining error).** `cbind`'s `defun` balances
-  at the form level (30 open / 30 close parens), but one extra `)` after the
-  inner `etypecase` closes the `dolist` prematurely, so the `(setf acc …)` body
-  ends up as a sibling of the inner `let` rather than its body — `new-col` is
-  then out of scope and unbound at runtime. The test `cbind` errors. The clean
-  fix is to move the `setf` inside the inner `let` and drop the stray `)`;
-  this is the next standalone proposal (Step 2) and would take the suite to
-  125/125.
+- **`cbind` paren bug — RESOLVED.** The `setf` now sits inside the inner `let`
+  and the stray `)` was dropped; `cbind` builds a new frame correctly (3-col
+  result from a 2-col frame + 1 new column, input untouched). The `cbind` test
+  passes and the suite is 129/129.
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The

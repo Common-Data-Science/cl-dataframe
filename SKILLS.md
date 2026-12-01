@@ -5,10 +5,11 @@ Reusable, step-by-step recipes for common tasks in **cl-dataframe**. Read
 status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
-> **Current status (SBCL):** the suite compiles and runs — 124/125 passing, 0
-> FAILED, **1 ERRORED** (`CBIND`, a subtle paren bug). The A.2 name-migration is
-> complete: `mutate`/`group-by` now use `coerce-name` + `:test 'equal` (commits
-> `493e0be`, `e25d113`); `string-to-symbol` is no longer referenced in `src/`.
+>> **Current status (SBCL):** the suite compiles and runs — **129/129 passing, 0
+> FAILED, 0 ERRORED** (green). The `cbind` paren bug is fixed (the `setf` now
+> sits inside the inner `let`). The A.2 name-migration is complete:
+> `mutate`/`group-by` use `coerce-name` + `:test 'equal` (commits `493e0be`,
+> `e25d113`); `string-to-symbol` is no longer referenced in `src/`.
 > **ECL is deferred and ignored.** Work is verified on SBCL only. See
 > *Current state* / *Build & test status* in `AGENTS.md`.
 

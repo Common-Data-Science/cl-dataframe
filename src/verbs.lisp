@@ -281,9 +281,9 @@ frame; DF and its columns are not modified (copy-on-modify)."
                  (make-column (car spec) (cdr spec)))
                 (sequence
                  (make-column (format nil "COL-~A" (1+ (length acc)))
-                              spec))))))
-        (setf acc (append acc (list new-col)))))
-    (make-data-frame acc))
+                              spec)))))
+      (setf acc (append acc (list new-col)))))
+    (make-data-frame acc)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Grouping and aggregation

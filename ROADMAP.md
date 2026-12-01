@@ -16,11 +16,12 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `df/names-is-a-list` test).
 - **The A.2 verbs migration is COMPLETE** — `mutate` and `group-by` now use
   `coerce-name` + `:test 'equal`; `string-to-symbol` is no longer referenced
-  anywhere in `src/` (dead code, a cleanup candidate). The only remaining blocker
-  is the `cbind` paren bug (Step 2, a separate proposal). See A.2 below.
-- **Test status (SBCL): 124/125, 0 FAILED, 1 ERRORED** — `CBIND` only (root
-  cause in `AGENTS.md`). The earlier `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE`
-  errors are resolved.
+  anywhere in `src/` (dead code, a cleanup candidate). The `cbind` paren bug is
+  also fixed, so the suite is green (129/129); no blocker remains. See A.2
+  below.
+- **Test status (SBCL): 129/129, 0 FAILED, 0 ERRORED** — green. The earlier
+  `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
+  resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
   "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
   `#+NIL` (Epic C, paused).
@@ -95,7 +96,8 @@ Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
   **and now `mutate` + `group-by`** (`493e0be`, `e25d113`) — all use `coerce-name`
   + `:test 'equal`. `string-to-symbol` is now unreferenced in `src/`.
 - **REMAINING:**
-  - `cbind` paren bug (the 1 errored test; Step 2, a separate proposal).
+  - `cbind` paren bug — **RESOLVED** (the `setf` now sits inside the inner
+    `let`; the `cbind` test passes, suite 129/129).
   - `verbs.lisp:397` — `aggregate` key-name normalisation (paused; revisit under
     Epic C, where name-building simplifies to `format nil "~A-~A"`).
 
