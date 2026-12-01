@@ -315,10 +315,8 @@ make-instance plus setf on slot-value, as above."
 (defun group-by (df &rest keys)
   "Partition DF into groups by the values of the named KEY columns. Returns a
 GROUPING object. Groups are returned in first-seen key order."
-  (let* ((key-syms (mapcar #'(lambda (k)
-                               (if (stringp k) (string-to-symbol k) k))
-                           keys))
-         (key-cols (mapcar #'(lambda (k) (df-column df k)) key-syms))
+  (let* ((key-names (mapcar #'coerce-name keys))
+         (key-cols (mapcar #'(lambda (k) (df-column df k)) key-names))
          (n (df-row-count df))
          (groups (make-hash-table :test 'equal)))
     (dotimes (i n)
@@ -329,7 +327,7 @@ GROUPING object. Groups are returned in first-seen key order."
       (maphash #'(lambda (key val)
                    (push (cons key (sort (copy-list val) #'<)) out))
                 groups)
-      (%make-grouping key-syms df (nreverse out)))))
+      (%make-grouping key-names df (nreverse out)))))
 
 ;;; Aggregation primitives ----------------------------------------------------
 
