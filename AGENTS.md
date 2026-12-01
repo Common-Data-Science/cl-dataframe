@@ -67,8 +67,9 @@ pass rate         : 129/129 (100%)
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved. `#:aggregate` is still gated
   behind `#+NIL` (Epic C, paused).
-- Pending `.old` backups are the three `*.md.old` files from this status update;
-  delete each to approve per the `.old` convention.
+- No pending `.old` backups: the working tree is clean. Per the `.old`
+  convention, a `NAME.old` file is a pending proposal — the user deletes it to
+  approve (equivalent to a commit).
 
 The earlier "76/76, 0 errored" status (and the older "69/73, 4 FAILED" in
 `SKILLS.md`) is obsolete — superseded by the Epic A work.

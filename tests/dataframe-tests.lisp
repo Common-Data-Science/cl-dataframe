@@ -539,6 +539,42 @@ as-is."
     (is (equal  t (col-null-p (df-column out :x) 0)))
     (is (equal  3 (col-ref (df-column out :x) 1)))))
 
+;;; --------------------------------------------------------------------------
+;;; Printing
+;;;
+;;; print-data-frame renders an R-style table to a stream. These tests catch
+;;; regressions in the rendered "NAME (TYPE)" header, the row-truncation
+;;; ellipsis, and NA rendering. A string-output stream keeps the assertions
+;;; side-effect-free.
+
+(test print/header-is-name-type
+  ;; The header line shows "NAME (TYPE)" per column.
+  (let* ((df (iris-frame))
+         (s (make-string-output-stream)))
+    (print-data-frame df s)
+    (let ((out (get-output-stream-string s)))
+      (is (equal t (not (null (search "NAME (STRING)" out)))))
+      (is (equal t (not (null (search "GROUP (FIXNUM)" out)))))
+      (is (equal t (not (null (search "HEIGHT (DOUBLE-FLOAT)" out))))))))
+
+(test print/truncates-rows-with-ellipsis
+  ;; With N < row count, only N rows print and a "... N more row(s)" ellipsis
+  ;; marks the rest. Guards the positional (DF STREAM N) call.
+  (let* ((df (from-list-of-lists
+              (list '(1 2 3 4 5 6) '(10 20 30 40 50 60))
+              '(:x :y)))
+         (s (make-string-output-stream)))
+    (print-data-frame df s 3)
+    ;; 6 rows, 3 shown -> 3 more.
+    (is (equal t (not (null (search "... 3 more rows" (get-output-stream-string s))))))))
+
+(test print/na-renders-as-na
+  ;; A missing value prints as the literal "NA".
+  (let* ((df (from-list-of-lists (list (list 1 nil 3)) '(:x)))
+         (s (make-string-output-stream)))
+    (print-data-frame df s)
+    (is (equal t (not (null (search "NA" (get-output-stream-string s))))))))
+
 #+NIL(test aggregate/ignores-na
   (let* ((df (from-list-of-lists
               (list '(1 1 2 2) (list 10.0d0 *na* 30.0d0 40.0d0))
