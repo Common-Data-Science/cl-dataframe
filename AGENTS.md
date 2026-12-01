@@ -62,8 +62,8 @@ pass rate         : 129/129 (100%)
   `)` is dropped (verified functionally and by the `cbind` test).
 - The **A.2 name-migration is complete**: `mutate` and `group-by` now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`), so
-  `string-to-symbol` is no longer referenced anywhere in `src/` (now dead code —
-  a small cleanup candidate).
+  `string-to-symbol` no longer exists — fully removed from `src/`; no dead code
+  remains.
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved. `#:aggregate` is still gated
   behind `#+NIL` (Epic C, paused).
@@ -201,8 +201,8 @@ tests. All four are committed.
   (decision **D-REPR**, enforced by the `df/names-is-a-list` test).
 - **The A.2 verbs migration is COMPLETE** (commits `493e0be`, `e25d113`):
   `mutate` and `group-by` now use `coerce-name` + `:test 'equal`, and
-  `string-to-symbol` is no longer referenced in `src/` (dead code, a cleanup
-  candidate). The `cbind` paren bug is now fixed too, so the suite is green
+  `string-to-symbol` is fully removed from `src/` (no dead code remains). The
+  `cbind` paren bug is fixed too, so the suite is green
   (129/129); no blocker remains.
 - **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
   `#+NIL` (Epic C paused).
@@ -216,8 +216,8 @@ tests. All four are committed.
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
-  `string-to-symbol` function they used is now unreferenced in `src/` and is a
-  cleanup candidate.
+  `string-to-symbol` function they used has since been fully removed from
+  `src/`.
 - **`#:aggregate` is exported but gated `#+NIL`.** The body in `src/verbs.lisp`
   is gated behind `#+NIL`, so `(aggregate …)` signals `undefined function` even
   though `#:aggregate` is still `:export`ed and its 5 tests are `#+NIL`-

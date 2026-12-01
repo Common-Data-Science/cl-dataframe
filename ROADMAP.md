@@ -15,8 +15,8 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `df-names` returns a **list of strings** (D-REPR decided and enforced by the
   `df/names-is-a-list` test).
 - **The A.2 verbs migration is COMPLETE** — `mutate` and `group-by` now use
-  `coerce-name` + `:test 'equal`; `string-to-symbol` is no longer referenced
-  anywhere in `src/` (dead code, a cleanup candidate). The `cbind` paren bug is
+  `coerce-name` + `:test 'equal`; `string-to-symbol` is fully removed from
+  `src/` (no dead code remains). The `cbind` paren bug is
   also fixed, so the suite is green (129/129); no blocker remains. See A.2
   below.
 - **Test status (SBCL): 129/129, 0 FAILED, 0 ERRORED** — green. The earlier
@@ -94,7 +94,7 @@ Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
   `make-data-frame` dedup (dataframe.lisp ~81), `df-without-columns`
   (verbs.lisp ~82/85), `rename` (verbs.lisp ~40/41), `add-column` producer path,
   **and now `mutate` + `group-by`** (`493e0be`, `e25d113`) — all use `coerce-name`
-  + `:test 'equal`. `string-to-symbol` is now unreferenced in `src/`.
+  + `:test 'equal`. `string-to-symbol` is fully removed from `src/`.
 - **REMAINING:**
   - `cbind` paren bug — **RESOLVED** (the `setf` now sits inside the inner
     `let`; the `cbind` test passes, suite 129/129).

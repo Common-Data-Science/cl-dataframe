@@ -9,7 +9,7 @@ checklist, not prose.
 > FAILED, 0 ERRORED** (green). The `cbind` paren bug is fixed (the `setf` now
 > sits inside the inner `let`). The A.2 name-migration is complete:
 > `mutate`/`group-by` use `coerce-name` + `:test 'equal` (commits `493e0be`,
-> `e25d113`); `string-to-symbol` is no longer referenced in `src/`.
+> `e25d113`); `string-to-symbol` is fully removed from `src/`.
 > **ECL is deferred and ignored.** Work is verified on SBCL only. See
 > *Current state* / *Build & test status* in `AGENTS.md`.
 

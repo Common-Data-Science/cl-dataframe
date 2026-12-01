@@ -33,7 +33,7 @@
                       (> (col-ref (df-column people :height) i)
                          1.70d0)))))
     (format t "~&-- people --~%")
-    (print-data-frame people :n 10)
+    (print-data-frame people *standard-output* 10)
     (format t "~&-- select + filter (tall, by name/height) --~%")
     (print-data-frame (select (filter with-bmi #'(lambda (r) (fourth r)))
                               :name :height))
