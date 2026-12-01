@@ -5,10 +5,12 @@ Reusable, step-by-step recipes for common tasks in **cl-dataframe**. Read
 status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
-> **Current status (SBCL):** the suite compiles and runs — 69/73 passing, 0
-> errored, 4 FAILED (deferred). **ECL is deferred and ignored.** Work is
-> verified on SBCL only. See *Build & test status* and *Working rules* in
-> `AGENTS.md`.
+> **Current status (SBCL):** the suite compiles and runs — 120/123 passing, 0
+> FAILED, **3 ERRORED** (`MUTATE/REPLACE`, `MUTATE/ADD-AND-REPLACE`, `CBIND`).
+> The errors are a regression from a *partial* **Epic A** landing: `mutate`/`group-by`
+> still use `string-to-symbol` + `:test #'eq` against the new string `df-names`,
+> and `cbind` has a paren bug. **ECL is deferred and ignored.** Work is verified
+> on SBCL only. See *Current state* / *Build & test status* in `AGENTS.md`.
 
 ---
 
@@ -81,14 +83,17 @@ runs — verify it.
 ## Skill: add a new verb (operation on a data frame)
 
 1. Decide the contract: does it return a **new** frame (default, immutable) or
-   mutate? Match the surrounding verbs; `cbind` is the documented exception
-   (flagged for copy-on-modify).
+   mutate? Match the surrounding verbs; `cbind` is copy-on-modify (it builds a
+   fresh frame and never `setf`s the input) — note it currently has a paren bug
+   that breaks the `cbind` test.
 2. Implement it in `src/verbs.lisp`, reusing existing helpers:
    - row subsetting → `df-subset-rows` / `df-copy-column`
    - add/replace a column → `df-with-column` / `column-from-producer`
    - remove columns → `df-without-columns`
    - per-column map → `mapcar` over `(df-columns df)`
-   - names: accept symbol-or-string, convert with `string-to-symbol`.
+   - names: accept symbol-or-string, normalise with `coerce-name`, and compare
+     names with `:test 'equal` (the Epic A model; `mutate`/`group-by` have not
+     been migrated yet — see *Current state* in `AGENTS.md`).
    - **Always wrap a returned row list in `df-subset-rows`** so the function
      returns a data frame, not raw indices (the `filter` bug).
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /

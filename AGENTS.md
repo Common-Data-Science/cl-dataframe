@@ -52,17 +52,30 @@ registered in `cl-dataframe.asd` in an order that respects that layering.
 The suite **compiles and runs** on SBCL. Latest full run:
 
 ```
-passed assertions : 76
-failed assertions : 0    errored assertions: 0
-pass rate         : 76/76 (100%)
+passed assertions : 120
+failed assertions : 0    errored assertions: 3
+pass rate         : 120/123 (98%)
 ```
 
-- **0 errored, 0 FAILED.** The build blocker (the `t`-in-lambda-list in
-  `rbind`) and the paren/`while`/`condition` bugs that used to abort
-  compilation are all fixed (see *Work done so far*), and the four deferred
-  assertion failures are now resolved — see *Resolved tests* below.
+- **0 FAILED, 3 ERRORED.** The three errored tests are a regression from a
+  *partial* **Epic A** landing (column names became strings, see *Current
+  state* below): `MUTATE/REPLACE`, `MUTATE/ADD-AND-REPLACE`, and `CBIND`.
+  - `mutate`/`group-by` still use the old `string-to-symbol` + `:test #'eq`
+    name idiom, which no longer matches the string `df-names`. In `mutate`
+    this means the *replace* branch never fires, a duplicate column is pushed,
+    and `make-data-frame` signals `duplicate column names`.
+  - `cbind` has a subtle paren bug (its `defun` balances, but one extra `)`
+    closes the `dolist` early so its `setf` body sits outside the inner `let`
+    and `new-col` is unbound). Not yet fixed; see *Known latent issues*.
+- **`tv-length`/`tv-coerce` are now defined** (`types.lisp`), so the older
+  "exported but undefined" note is resolved. `#:aggregate` is still gated
+  behind `#+NIL` (Epic C, paused).
+- `src/verbs.lisp.old` is present (a draft from a `cbind` dig) and the three
+  `*.md.old` backups from this session; delete each to approve per the `.old`
+  convention.
 
-The previous "suite does not compile" status is obsolete.
+The earlier "76/76, 0 errored" status (and the older "69/73, 4 FAILED" in
+`SKILLS.md`) is obsolete — superseded by the partial Epic A work.
 
 ## How to build and test
 
@@ -182,21 +195,41 @@ The two type-inference resolutions were test-side (expect the actual value).
 The two representation resolutions kept the source behavior and adjusted the
 tests. All four are committed.
 
-### Known latent issues (not yet a failing test)
+### Current state (high level)
 
-- **`#:aggregate` is exported but undefined at runtime.** The function body is
-  still in `src/verbs.lisp` (line ~384) but is gated behind `#+NIL` (line ~383),
-  so it is never compiled — `(aggregate …)` signals `undefined function:
-  CL-DATAFRAME:AGGREGATE` — even though `#:aggregate` is still `:export`ed in
-  `src/package.lisp`. Its 5 tests are `#+NIL`-disabled too, and the body's
-  docstring has unbalanced parens (`:max),`), which is likely why it is gated.
-  Either re-enable it (fix the docstring, drop the `#+NIL`, re-enable the tests)
-  or drop it from `:export` and delete the gated body.
-- **`tv-length` / `tv-coerce` are exported but never defined.** `src/package.lisp`
-  `:export`s `#:tv-length` and `#:tv-coerce`, but only `tv-make`, `tv-data`, and
-  `tv-type` exist in `src/types.lisp`. Either define them or remove them from the
-  export list. (Note: `tv-make` / `typed-vector` are *used* internally, contrary
-  to the earlier "unused" note.)
+- **Epic A is PARTIALLY landed** (committed as "Epic A (partial): string column
+  names; `df-names` returns a list"). `coerce-name` (`column.lisp`) now
+  normalises a symbol-or-string to a **string** and is used in `make-column`,
+  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, and
+  `add-column`. `df-names` returns a **list of strings** (decision **D-REPR**,
+  enforced by the `df/names-is-a-list` test).
+- **The verbs migration is incomplete.** `mutate` and `group-by` (and the
+  `#+NIL`-gated `aggregate`) still call `string-to-symbol` and compare with
+  `:test #'eq`. That mismatch is the cause of the 3 errored tests above. See
+  *A.2* in `ROADMAP.md` for the remaining comparison sites.
+- **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
+  `#+NIL` (Epic C paused).
+
+## Known latent issues (not yet a failing test)
+
+- **`cbind` paren bug (current blocker).** `cbind`'s `defun` balances at the
+  form level (30 open / 30 close parens), but one extra `)` after the inner
+  `etypecase` closes the `dolist` prematurely, so the `(setf acc …)` body ends
+  up as a sibling of the inner `let` rather than its body — `new-col` is then
+  out of scope and unbound at runtime. The test `cbind` errors. Diagnosis was
+  done this session; the fix was **deferred on request** (do not pursue the
+  cbind dig further without being asked). The clean rewrite is to move the
+  `setf` inside the inner `let` and drop the stray `)`.
+- **`mutate` / `group-by` name migration not finished.** Both still use
+  `string-to-symbol` + `:test #'eq` (verbs.lisp ~152/154 and ~320), so a
+  keyword name is coerced to a *symbol* and compared `eq` against the *string*
+  `df-names` — the replace branch in `mutate` never matches, producing a
+  duplicate column. Replace with `coerce-name` + `:test 'equal` (the A.2
+  sweep). This is the cause of the two errored `mutate/*` tests.
+- **`#:aggregate` is exported but gated `#+NIL`.** The body in `src/verbs.lisp`
+  is gated behind `#+NIL`, so `(aggregate …)` signals `undefined function` even
+  though `#:aggregate` is still `:export`ed and its 5 tests are `#+NIL`-
+  disabled. Re-enable under Epic C or drop it from `:export`.
 - **`tests/run.lisp` header** — the stale "Roswell / `ros run`" mention is fixed
   in this proposal: the header now describes only the SBCL + `~/quicklisp`
   invocation. Resolved when this change is approved.
@@ -290,9 +323,15 @@ review used for this very document.)
 - **Names**: hyphenated symbols in mixed case as written (`df-column`,
   `col-ref`, `infer-type`, `column-length-mismatch`). Public verbs are lowercase
   (`select`, `filter`, `mutate`).
-- **Frame names are normalized to symbols** at construction; accept both symbols
-  and strings at the public API and convert with `string-to-symbol`
-  (see `df-column`, `select`, `group-by`).
+- **Frame names are normalized to strings** via `coerce-name` (a symbol is
+  coerced with `symbol-name`; a string passes through; anything else errors)
+  at construction, and names are compared **case-sensitively** with `:test
+  'equal`. This is the **Epic A** model, now *partially* landed: `make-column`,
+  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, and
+  `add-column` use `coerce-name`, but `mutate`/`group-by`/`aggregate` still use
+  the old `string-to-symbol` + `:test #'eq` idiom and are the source of the
+  current errors (see *Current state*). When adding a name comparison, use
+  `coerce-name` + `:test 'equal`.
 - **Whitespace is not significant (in code).** The Common Lisp reader discards
   all whitespace *between tokens* — spaces, tabs, and newlines all collapse to a
   single gap, so `(foo bar)` and `(foo  bar)` are the *same* form. Consequence

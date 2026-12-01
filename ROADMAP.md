@@ -2,12 +2,26 @@
 
 Working notes. Items here are **not decided**: each "Q" is a real choice left to
 the user. A "recommendation" is *only* a suggestion to anchor the discussion, not
-an assumption. Nothing in this file has been implemented.
+an assumption. This file tracks the *design* of future work; the *current build
+state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-Current base: `src/` and `tests/` are at the pristine state (127/127 passing,
-`aggregate` gated behind `#+NIL`, no `.lisp`-loading drafts). The in-progress
-`aggregate` rewrite and the 5 un-gated aggregate tests were **reverted**; see
-Epic C for the design notes preserved from that attempt.
+**Current base (high level, as of the partial Epic A landing):**
+
+- **Epic A is PARTIALLY landed** (committed). `coerce-name` normalises a
+  symbol-or-string to a **string** (Q1/Q4 resolved: `coerce-name`, `symbol-name`
+  coercion) and is used in `make-column`, `df-column`, `make-data-frame`,
+  `rename`, `df-without-columns`, `add-column`. `df-names` returns a **list of
+  strings** (D-REPR decided and enforced by the `df/names-is-a-list` test).
+- **The verbs migration is incomplete** — `mutate` and `group-by` (and the
+  `#+NIL`-gated `aggregate`) still use `string-to-symbol` + `:test #'eq`. This
+  is the cause of the 3 currently-errored tests. See A.2 below.
+- **Test status (SBCL): 120/123, 0 FAILED, 3 ERRORED** — `MUTATE/REPLACE`,
+  `MUTATE/ADD-AND-REPLACE`, `CBIND` (root causes in `AGENTS.md`).
+- `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
+  "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
+  `#+NIL` (Epic C, paused).
+- **No `aggregate`-rewrite work is in flight** (the earlier in-progress rewrite
+  was reverted); only the partial Epic A landing and doc `.old` backups exist.
 
 ---
 
@@ -42,9 +56,10 @@ strings**, the API is **lenient** (a symbol is coerced, not an error),
 comparisons are **case-sensitive**, and columns are reachable **by name or by
 position**.
 
-### A.1 — Name normalisation
-- **Q1. Coercion of a symbol to a string.** How is a symbol coerced when passed
-  as a name?
+### A.1 — Name normalisation  ✅ LARGELY DONE
+- **Q1. Coercion of a symbol to a string.** RESOLVED → `coerce-name` uses
+  `symbol-name` (option (a)); a keyword coerces to its upcase name
+  (`:group` → `"GROUP"`).
   - (a) `symbol-name` (preserves the symbol's stored name — keywords/CL symbols
     are **upcase**, so `:group` → `"GROUP"`),
   - (b) lowercase the symbol name (`:group` → `"group"`),
@@ -67,17 +82,22 @@ position**.
   (column.lisp:52) with what? `coerce-name`? `as-name`?
   - *Recommendation: `coerce-name`.*
 
-### A.2 — Comparison sites (mechanical, once A.1 is decided)
+### A.2 — Comparison sites (partly done; this is the active work)
 Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
-`:test 'equal` to the dedup. Sites (verified):
-- `dataframe.lisp:100` — `df-column-p` `position … :test #'eq`
-- `dataframe.lisp:83` — `make-data-frame` `remove-duplicates` (needs `:test 'equal`)
-- `verbs.lisp:88` — `df-without-columns` `member … :test #'eq`
-- `verbs.lisp:157` — `add-column`/`mutate` `member … :test #'eq`
-- `verbs.lisp:324` — `group-by` key-name normalisation
-- `verbs.lisp:383`+ — `aggregate` (paused; revisit under Epic C)
-- The `if (stringp x) (string-to-symbol x) x` idiom at `verbs.lisp:41,44,84,155,324`
-  and `dataframe.lisp:81,98` collapses to a single `coerce-name`.
+`:test 'equal` to the dedup. Status (verified this session):
+- **DONE:** `df-column-p` / `df-column` (dataframe.lisp ~97-98), `make-data-frame`
+  dedup (dataframe.lisp ~81, already `:test 'equal`), `df-without-columns`
+  (verbs.lisp ~82/85), `rename` (verbs.lisp ~40/41), `add-column` producer path —
+  these now use `coerce-name`.
+- **REMAINING (cause of the 3 errored tests):**
+  - `verbs.lisp:152` — `mutate` `string-to-symbol` on the name.
+  - `verbs.lisp:154` — `mutate` `(member sym (df-names df) :test #'eq)` —
+    replace the whole `sym`/`:test #'eq` block with `coerce-name` +
+    `:test 'equal`; this is why `mutate/replace` and `mutate/add-and-replace`
+    error (the replace branch never matches a string name, so a duplicate column
+    is pushed and `make-data-frame` rejects it).
+  - `verbs.lisp:320` — `group-by` key-name normalisation.
+  - `verbs.lisp:397` — `aggregate` (paused; revisit under Epic C).
 
 ### A.3 — Numeric (positional) column access
 - **Q5. Scope of number access this release.** Add an integer index to the core
