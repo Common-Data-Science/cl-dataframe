@@ -5,18 +5,22 @@ the user. A "recommendation" is *only* a suggestion to anchor the discussion, no
 an assumption. This file tracks the *design* of future work; the *current build
 state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-**Current base (high level, as of the partial Epic A landing):**
+**Current base (high level, as of the A.2 migration landing):**
 
-- **Epic A is PARTIALLY landed** (committed). `coerce-name` normalises a
-  symbol-or-string to a **string** (Q1/Q4 resolved: `coerce-name`, `symbol-name`
-  coercion) and is used in `make-column`, `df-column`, `make-data-frame`,
-  `rename`, `df-without-columns`, `add-column`. `df-names` returns a **list of
-  strings** (D-REPR decided and enforced by the `df/names-is-a-list` test).
-- **The verbs migration is incomplete** — `mutate` and `group-by` (and the
-  `#+NIL`-gated `aggregate`) still use `string-to-symbol` + `:test #'eq`. This
-  is the cause of the 3 currently-errored tests. See A.2 below.
-- **Test status (SBCL): 120/123, 0 FAILED, 3 ERRORED** — `MUTATE/REPLACE`,
-  `MUTATE/ADD-AND-REPLACE`, `CBIND` (root causes in `AGENTS.md`).
+- **Epic A is landed through A.2** (committed: `4c209d8` partial + `493e0be`
+  `mutate` + `e25d113` `group-by`). `coerce-name` normalises a symbol-or-string
+  to a **string** (Q1/Q4 resolved: `coerce-name`, `symbol-name` coercion) and is
+  used in `make-column`, `df-column`, `make-data-frame`, `rename`,
+  `df-without-columns`, `add-column`, **and now `mutate` and `group-by`**.
+  `df-names` returns a **list of strings** (D-REPR decided and enforced by the
+  `df/names-is-a-list` test).
+- **The A.2 verbs migration is COMPLETE** — `mutate` and `group-by` now use
+  `coerce-name` + `:test 'equal`; `string-to-symbol` is no longer referenced
+  anywhere in `src/` (dead code, a cleanup candidate). The only remaining blocker
+  is the `cbind` paren bug (Step 2, a separate proposal). See A.2 below.
+- **Test status (SBCL): 124/125, 0 FAILED, 1 ERRORED** — `CBIND` only (root
+  cause in `AGENTS.md`). The earlier `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE`
+  errors are resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
   "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
   `#+NIL` (Epic C, paused).
@@ -85,19 +89,15 @@ position**.
 ### A.2 — Comparison sites (partly done; this is the active work)
 Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
 `:test 'equal` to the dedup. Status (verified this session):
-- **DONE:** `df-column-p` / `df-column` (dataframe.lisp ~97-98), `make-data-frame`
-  dedup (dataframe.lisp ~81, already `:test 'equal`), `df-without-columns`
-  (verbs.lisp ~82/85), `rename` (verbs.lisp ~40/41), `add-column` producer path —
-  these now use `coerce-name`.
-- **REMAINING (cause of the 3 errored tests):**
-  - `verbs.lisp:152` — `mutate` `string-to-symbol` on the name.
-  - `verbs.lisp:154` — `mutate` `(member sym (df-names df) :test #'eq)` —
-    replace the whole `sym`/`:test #'eq` block with `coerce-name` +
-    `:test 'equal`; this is why `mutate/replace` and `mutate/add-and-replace`
-    error (the replace branch never matches a string name, so a duplicate column
-    is pushed and `make-data-frame` rejects it).
-  - `verbs.lisp:320` — `group-by` key-name normalisation.
-  - `verbs.lisp:397` — `aggregate` (paused; revisit under Epic C).
+- **DONE (committed):** `df-column-p` / `df-column` (dataframe.lisp ~97-98),
+  `make-data-frame` dedup (dataframe.lisp ~81), `df-without-columns`
+  (verbs.lisp ~82/85), `rename` (verbs.lisp ~40/41), `add-column` producer path,
+  **and now `mutate` + `group-by`** (`493e0be`, `e25d113`) — all use `coerce-name`
+  + `:test 'equal`. `string-to-symbol` is now unreferenced in `src/`.
+- **REMAINING:**
+  - `cbind` paren bug (the 1 errored test; Step 2, a separate proposal).
+  - `verbs.lisp:397` — `aggregate` key-name normalisation (paused; revisit under
+    Epic C, where name-building simplifies to `format nil "~A-~A"`).
 
 ### A.3 — Numeric (positional) column access
 - **Q5. Scope of number access this release.** Add an integer index to the core

@@ -52,30 +52,28 @@ registered in `cl-dataframe.asd` in an order that respects that layering.
 The suite **compiles and runs** on SBCL. Latest full run:
 
 ```
-passed assertions : 120
-failed assertions : 0    errored assertions: 3
-pass rate         : 120/123 (98%)
+passed assertions : 124
+failed assertions : 0    errored assertions: 1
+pass rate         : 124/125 (99%)
 ```
 
-- **0 FAILED, 3 ERRORED.** The three errored tests are a regression from a
-  *partial* **Epic A** landing (column names became strings, see *Current
-  state* below): `MUTATE/REPLACE`, `MUTATE/ADD-AND-REPLACE`, and `CBIND`.
-  - `mutate`/`group-by` still use the old `string-to-symbol` + `:test #'eq`
-    name idiom, which no longer matches the string `df-names`. In `mutate`
-    this means the *replace* branch never fires, a duplicate column is pushed,
-    and `make-data-frame` signals `duplicate column names`.
-  - `cbind` has a subtle paren bug (its `defun` balances, but one extra `)`
-    closes the `dolist` early so its `setf` body sits outside the inner `let`
-    and `new-col` is unbound). Not yet fixed; see *Known latent issues*.
-- **`tv-length`/`tv-coerce` are now defined** (`types.lisp`), so the older
+- **0 FAILED, 1 ERRORED.** The single remaining error is `CBIND` — a subtle
+  paren bug (its `defun` balances, but one extra `)` closes the `dolist` early
+  so its `setf` body sits outside the inner `let` and `new-col` is unbound).
+  Not yet fixed; see *Known latent issues*.
+- The **A.2 name-migration is complete**: `mutate` and `group-by` now use
+  `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`), so
+  `string-to-symbol` is no longer referenced anywhere in `src/` (now dead code —
+  a small cleanup candidate). The earlier `mutate/replace` and
+  `mutate/add-and-replace` errors are resolved.
+- **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved. `#:aggregate` is still gated
   behind `#+NIL` (Epic C, paused).
-- `src/verbs.lisp.old` is present (a draft from a `cbind` dig) and the three
-  `*.md.old` backups from this session; delete each to approve per the `.old`
-  convention.
+- Pending `.old` backups are the three `*.md.old` files from this status update;
+  delete each to approve per the `.old` convention.
 
 The earlier "76/76, 0 errored" status (and the older "69/73, 4 FAILED" in
-`SKILLS.md`) is obsolete — superseded by the partial Epic A work.
+`SKILLS.md`) is obsolete — superseded by the Epic A work.
 
 ## How to build and test
 
@@ -203,29 +201,29 @@ tests. All four are committed.
   `df-column`, `make-data-frame`, `rename`, `df-without-columns`, and
   `add-column`. `df-names` returns a **list of strings** (decision **D-REPR**,
   enforced by the `df/names-is-a-list` test).
-- **The verbs migration is incomplete.** `mutate` and `group-by` (and the
-  `#+NIL`-gated `aggregate`) still call `string-to-symbol` and compare with
-  `:test #'eq`. That mismatch is the cause of the 3 errored tests above. See
-  *A.2* in `ROADMAP.md` for the remaining comparison sites.
+- **The A.2 verbs migration is COMPLETE** (commits `493e0be`, `e25d113`):
+  `mutate` and `group-by` now use `coerce-name` + `:test 'equal`, and
+  `string-to-symbol` is no longer referenced in `src/` (dead code, a cleanup
+  candidate). The only remaining blocker is the `cbind` paren bug (Step 2, a
+  separate proposal).
 - **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
   `#+NIL` (Epic C paused).
 
 ## Known latent issues (not yet a failing test)
 
-- **`cbind` paren bug (current blocker).** `cbind`'s `defun` balances at the
-  form level (30 open / 30 close parens), but one extra `)` after the inner
-  `etypecase` closes the `dolist` prematurely, so the `(setf acc …)` body ends
-  up as a sibling of the inner `let` rather than its body — `new-col` is then
-  out of scope and unbound at runtime. The test `cbind` errors. Diagnosis was
-  done this session; the fix was **deferred on request** (do not pursue the
-  cbind dig further without being asked). The clean rewrite is to move the
-  `setf` inside the inner `let` and drop the stray `)`.
-- **`mutate` / `group-by` name migration not finished.** Both still use
-  `string-to-symbol` + `:test #'eq` (verbs.lisp ~152/154 and ~320), so a
-  keyword name is coerced to a *symbol* and compared `eq` against the *string*
-  `df-names` — the replace branch in `mutate` never matches, producing a
-  duplicate column. Replace with `coerce-name` + `:test 'equal` (the A.2
-  sweep). This is the cause of the two errored `mutate/*` tests.
+- **`cbind` paren bug (the only remaining error).** `cbind`'s `defun` balances
+  at the form level (30 open / 30 close parens), but one extra `)` after the
+  inner `etypecase` closes the `dolist` prematurely, so the `(setf acc …)` body
+  ends up as a sibling of the inner `let` rather than its body — `new-col` is
+  then out of scope and unbound at runtime. The test `cbind` errors. The clean
+  fix is to move the `setf` inside the inner `let` and drop the stray `)`;
+  this is the next standalone proposal (Step 2) and would take the suite to
+  125/125.
+- **`mutate` / `group-by` name migration — RESOLVED.** Both now use
+  `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
+  `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
+  `string-to-symbol` function they used is now unreferenced in `src/` and is a
+  cleanup candidate.
 - **`#:aggregate` is exported but gated `#+NIL`.** The body in `src/verbs.lisp`
   is gated behind `#+NIL`, so `(aggregate …)` signals `undefined function` even
   though `#:aggregate` is still `:export`ed and its 5 tests are `#+NIL`-
