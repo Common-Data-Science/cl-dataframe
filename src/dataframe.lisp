@@ -7,8 +7,13 @@
 (in-package #:cl-dataframe)
 
 (defstruct data-frame
+  (:constructor nil)
   (columns nil)
   (names nil))
+
+;; :constructor nil suppresses the auto-generated MAKE-DATA-FRAME constructor,
+;; which would collide with the hand-written (defun make-data-frame ...).
+;; Instances are built with (make-instance 'data-frame) plus setf on slot-value
 
 ;;; Accessors (hand-written; :accessor is not portable in this environment).
 (defun df-columns (df) (slot-value df 'columns))
