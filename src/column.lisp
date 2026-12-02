@@ -27,7 +27,13 @@ type already rules out NIL.")
 ;;;               length.
 ;;;   NA-MASK   - NIL, or a bit vector the same length as DATA in which a 1
 ;;;               marks an NA position.
+;;; :constructor nil suppresses the auto-generated MAKE-COLUMN constructor, which
+;;; would otherwise collide with the hand-written (defun make-column ...) below.
+;;; (ECL crashes at image init on that collision: "Not a valid function name".)
+;;; We never call the generated constructor: instances are built with
+;;; (make-instance 'column) plus setf on slot-value (see %make-column).
 (defstruct column
+  (:constructor nil)
   (name nil)
   (type :object)
   (data #())
