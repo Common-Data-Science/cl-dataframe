@@ -1,3 +1,5 @@
+-*- mode: markdown-ts-mode -*-
+
 # AGENTS.md
 
 Guidance for AI coding agents working in this repository.
