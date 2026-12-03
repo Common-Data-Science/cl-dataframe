@@ -7,7 +7,15 @@
 # if the build or the demo errors, so make reports the failure instead of hiding
 # it.
 
-.PHONY: demo
+.PHONY: demo  demo-sbcl demo-ecl demo-ccl
 
-demo:
+demo: demo-sbcl demo-ecl demo-ccl
+
+demo-sbcl:
 	sbcl --non-interactive --load run.lisp
+
+demo-ecl:
+	ecl --load run.lisp
+
+demo-ccl:
+	ccl64 --load run.lisp
