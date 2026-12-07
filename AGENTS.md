@@ -40,7 +40,7 @@ tests/
   package.lisp            defpackage cl-dataframe/tests (uses fiveam).
   dataframe-tests.lisp    The FiveAM test suite.
   run.lisp                Entry point that loads Quicklisp, runs tests, sets exit status.
-  Makefile                test-sbcl / test-ecl / test-all (default); verbose, serial.
+  Makefile                test-sbcl / test-ecl / test-ccl / test-abcl (default test-all); verbose, serial.
   fiveam-progress.py      Reusable parser for FiveAM's explain! output.
   fiveam-progress.md      Documentation for the parser.
 ```
@@ -51,17 +51,20 @@ registered in `cl-dataframe.asd` in an order that respects that layering.
 
 ## Build & test status (current)
 
-The suite **compiles and runs** on SBCL. Latest full run:
+The suite **compiles and runs** on multiple implementations. Latest full runs
+(`rm -f src/*.fas src/*.fasl`, then `<impl> --load tests/run.lisp`; SBCL adds
+`--non-interactive`):
 
-```
-passed assertions : 129
-failed assertions : 0    errored assertions: 0
-pass rate         : 129/129 (100%)
-```
+| Impl  | Binary                 | Result    | Status |
+|-------|------------------------|-----------|--------|
+| SBCL  | `/opt/local/bin/sbcl`  | **134/134** | Green — primary; verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **134/134** | Green — builds `src/verbs.lisp` and passes the full verb suite. No longer deferred. |
+| CCL   | `/opt/local/bin/ccl64` | **133/134** | One failure: `GROUP-BY` (a 2-member group's index list comes back with 1 element). |
+| ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
 
-- **0 FAILED, 0 ERRORED.** The suite is green. The last blocker — the `cbind`
-  paren bug — is fixed: the `setf` now sits inside the inner `let` and the stray
-  `)` is dropped (verified functionally and by the `cbind` test).
+- **SBCL/ECL: 0 FAILED, 0 ERRORED.** Both green at 134/134. The last blocker —
+  the `cbind` paren bug — is fixed: the `setf` now sits inside the inner `let`
+  and the stray `)` is dropped (verified functionally and by the `cbind` test).
 - The **A.2 name-migration is complete**: `mutate` and `group-by` now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`), so
   `string-to-symbol` no longer exists — fully removed from `src/`; no dead code
@@ -69,33 +72,45 @@ pass rate         : 129/129 (100%)
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved. `#:aggregate` is still gated
   behind `#+NIL` (Epic C, paused).
+- **CCL / ABCL are not green.** CCL is one `GROUP-BY` assertion away (a per-group
+  index list has the wrong length on CCL). ABCL fails struct construction
+  outright — `make-instance` has no primary methods, the ECL-era restriction the
+  `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
+  on ABCL. Neither blocks the green reference targets.
 - No pending `.old` backups: the working tree is clean. Per the `.old`
   convention, a `NAME.old` file is a pending proposal — the user deletes it to
   approve (equivalent to a commit).
 
-The earlier "76/76, 0 errored" status (and the older "69/73, 4 FAILED" in
-`SKILLS.md`) is obsolete — superseded by the Epic A work.
+The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
+obsolete — superseded by the Epic A work.
 
 ## How to build and test
 
-Quicklisp lives at `~/quicklisp` (setup at `~/quicklisp/setup.lisp`). Two
-implementations are installed here: **SBCL** (`/opt/local/bin/sbcl`) and
-**ECL** (`/opt/local/bin/ecl`).
+Quicklisp lives at `~/quicklisp` (setup at `~/quicklisp/setup.lisp`). Four
+implementations are installed here: **SBCL** (`/opt/local/bin/sbcl`),
+**ECL** (`/opt/local/bin/ecl`), **CCL** (`/opt/local/bin/ccl64`), and
+**ABCL** (`/opt/local/bin/abcl`). `tests/run.lisp` self-loads Quicklisp, so
+every implementation runs the same way via `--load` (SBCL adds
+`--non-interactive`). `tests/Makefile` wraps each as `test-sbcl` / `test-ecl` /
+`test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
+fails" (propagates the first non-zero exit).
 
-> **ECL is currently deferred.** ECL does not build `src/verbs.lisp` and is
-> ignored for now; all work is verified on **SBCL only**. Re-enable ECL later as
-> a separate track.
+> **Status today:** SBCL and ECL are green (134/134). **CCL is one `GROUP-BY`
+> test away.** **ABCL is broken** at struct construction (`make-instance` has no
+> primary methods). Verification runs on **SBCL** as the reference; ECL is a
+> second green target.
 
-Run the full test suite (sets process exit status 0 on success, 1 on failure):
+Run the full test suite (sets process exit status 0 on success, non-zero on
+failure):
 
 ```sh
 # SBCL (primary)
 sbcl --non-interactive --load tests/run.lisp
 
-# ECL (deferred; --eval, not -e)
-ecl --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
-    --eval '(ql:quickload :cl-dataframe/tests :silent t)' \
-    --eval '(if (cl-dataframe/tests:run-all) (uiop:quit 0) (uiop:quit 1))'
+# ECL / CCL / ABCL (each: <impl> --load tests/run.lisp)
+ecl   --load tests/run.lisp
+ccl64 --load tests/run.lisp
+abcl  --load tests/run.lisp
 ```
 
 Pipe through the progress parser for a compact summary:
@@ -205,8 +220,9 @@ tests. All four are committed.
 - **The A.2 verbs migration is COMPLETE** (commits `493e0be`, `e25d113`):
   `mutate` and `group-by` now use `coerce-name` + `:test 'equal`, and
   `string-to-symbol` is fully removed from `src/` (no dead code remains). The
-  `cbind` paren bug is fixed too, so the suite is green
-  (129/129); no blocker remains.
+  `cbind` paren bug is fixed too, so the suite is green on **SBCL and ECL
+  (134/134)**; CCL is one `GROUP-BY` test away and ABCL is broken at
+  construction. No blocker remains on the reference targets.
 - **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
   `#+NIL` (Epic C paused).
 
