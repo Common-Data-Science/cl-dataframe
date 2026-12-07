@@ -380,13 +380,13 @@ as-is."
     (is (equal  '("GROUP" "HEIGHT")
 		(df-names (drop-columns df :name))))))
 
-(test rename
+(test rename-columns
   (let ((df (iris-frame)))
     (is (equal  '("LABEL" "GROUP" "HEIGHT")
-		(df-names (rename df :name :label)))))
+		(df-names (rename-columns df :name :label)))))
   ;; Original frame untouched.
   (let ((df (iris-frame)))
-    (rename df :name :label)
+    (rename-columns df :name :label)
     (is (equal  '("NAME" "GROUP" "HEIGHT") (df-names df)))))
 
 ;;; --------------------------------------------------------------------------

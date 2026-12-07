@@ -27,7 +27,7 @@
    #:row
 
    ;; Verbs / operations (src/verbs.lisp)
-   #:select #:drop-columns #:rename #:add-column #:mutate
+   #:select #:drop-columns #:rename-columns #:add-column #:mutate
    #:filter #:slice #:head #:tail #:rbind #:cbind
    #:group-by #:aggregate
    #:grouping-keys #:grouping-df #:grouping-groups

@@ -98,7 +98,7 @@ given. Names may be symbols or strings."
   "Return a new frame with the named columns removed."
   (df-without-columns df names))
 
-(defun rename (df &rest pairs)
+(defun rename-columns (df &rest pairs)
   "Rename columns in DF. PAIRS is a flat list (OLD NEW OLD NEW ...); each OLD
 and NEW may be a symbol or a string. Returns a new frame; the input frame and
 its columns are not modified."
