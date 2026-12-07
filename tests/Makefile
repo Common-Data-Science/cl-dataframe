@@ -1,8 +1,10 @@
 # tests/Makefile -- run the cl-dataframe FiveAM test suite.
 #
-#   make test-sbcl   run the suite under SBCL
-#   make test-ecl    run the suite under ECL
-#   make test-all    run under SBCL, then ECL   (default target)
+#   make test-sbcl   run the suite under SBCL   (default reference; green)
+#   make test-ecl    run the suite under ECL     (green)
+#   make test-ccl    run the suite under CCL     (ccl64; 1 GROUP-BY failure)
+#   make test-abcl   run the suite under ABCL    (broken at construction)
+#   make test-all    run under SBCL, ECL, CCL, then ABCL  (default target)
 #
 # Output is deliberately left fully verbose -- do not redirect it away. Pipe it to
 # a file and summarize afterward, for example:
@@ -15,9 +17,10 @@
 
 .PHONY: test-sbcl test-ecl test-ccl test-all
 
-# Default target: run both, SBCL first, then ECL. (Trivial/imperfect: if SBCL
-# fails, make stops before running ECL.)
-test-all: test-sbcl test-ecl test-ccl
+# Default target: run SBCL, then ECL, then CCL, then ABCL. (Trivial/imperfect:
+# make stops at the first failing target, so it "honestly fails" — CCL and ABCL
+# currently fail, so test-all does not reach a clean exit.)
+test-all: test-sbcl test-ecl test-ccl test-abcl
 
 test-sbcl:
 	sbcl --non-interactive --load run.lisp
@@ -27,3 +30,6 @@ test-ecl:
 
 test-ccl:
 	ccl64 --load run.lisp
+
+test-abcl:
+	abcl --load run.lisp
