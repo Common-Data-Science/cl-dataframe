@@ -5,19 +5,21 @@ Reusable, step-by-step recipes for common tasks in **cl-dataframe**. Read
 status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
->> **Current status (SBCL):** the suite compiles and runs — **129/129 passing, 0
-> FAILED, 0 ERRORED** (green). The `cbind` paren bug is fixed (the `setf` now
-> sits inside the inner `let`). The A.2 name-migration is complete:
-> `mutate`/`group-by` use `coerce-name` + `:test 'equal` (commits `493e0be`,
-> `e25d113`); `string-to-symbol` is fully removed from `src/`.
-> **ECL is deferred and ignored.** Work is verified on SBCL only. See
-> *Current state* / *Build & test status* in `AGENTS.md`.
+>> **Current status:** the suite compiles and runs on **SBCL and ECL** —
+> **134/134 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
+> fixed (the `setf` now sits inside the inner `let`). The A.2 name-migration is
+> complete: `mutate`/`group-by` use `coerce-name` + `:test 'equal` (commits
+> `493e0be`, `e25d113`); `string-to-symbol` is fully removed from `src/`.
+> **CCL is one `GROUP-BY` test away** (133/134); **ABCL is broken** at struct
+> construction (`make-instance` has no primary methods). Verification is on
+> SBCL (reference) + ECL. See *Current state* / *Build & test status* in
+> `AGENTS.md`.
 
 ---
 
-## Skill: propose a change (the `.old` workflow)
+## Skill: deprecated way to propose a change (the `.old` workflow)
 
-The standard way to offer a fix for review.
+An alternative way to offer a fix for review, use only when requested. 
 
 1. Copy the original to a sibling: `cp path/FILE.lisp path/FILE.lisp.old`.
 2. Apply the fix **directly to `FILE.lisp`** (one file at a time — do not
@@ -30,7 +32,9 @@ The standard way to offer a fix for review.
 
 1. Remove stale output first: `rm -f src/*.fas src/*.fasl`.
 2. Run the suite on SBCL (primary): `sbcl --non-interactive --load tests/run.lisp`.
-   (ECL: `ecl --eval …` — **deferred**, do not use.)
+   ECL is also green: `ecl --load tests/run.lisp`. CCL is one `GROUP-BY` test
+   away (`ccl64 --load tests/run.lisp`); ABCL is broken at construction
+   (`abcl --load tests/run.lisp`).
 3. Get a compact summary by piping through the parser:
    `sbcl --non-interactive --load tests/run.lisp 2>&1 | python3
    tests/fiveam-progress.py` (add `--ci` / a file arg for CI).
@@ -85,16 +89,16 @@ runs — verify it.
 
 1. Decide the contract: does it return a **new** frame (default, immutable) or
    mutate? Match the surrounding verbs; `cbind` is copy-on-modify (it builds a
-   fresh frame and never `setf`s the input) — note it currently has a paren bug
-   that breaks the `cbind` test.
+   fresh frame and never `setf`s the input) — this is verified by the `cbind`
+   test.
 2. Implement it in `src/verbs.lisp`, reusing existing helpers:
    - row subsetting → `df-subset-rows` / `df-copy-column`
    - add/replace a column → `df-with-column` / `column-from-producer`
    - remove columns → `df-without-columns`
    - per-column map → `mapcar` over `(df-columns df)`
    - names: accept symbol-or-string, normalise with `coerce-name`, and compare
-     names with `:test 'equal` (the Epic A model; `mutate`/`group-by` have not
-     been migrated yet — see *Current state* in `AGENTS.md`).
+     names with `:test 'equal` (the Epic A model, now complete across `mutate`/`group-by`
+     been migrated — see *Current state* in `AGENTS.md`).
    - **Always wrap a returned row list in `df-subset-rows`** so the function
      returns a data frame, not raw indices (the `filter` bug).
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /
