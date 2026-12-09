@@ -318,15 +318,23 @@ GROUPING object. Groups are returned in first-seen key order."
   (let* ((key-names (mapcar #'coerce-name keys))
          (key-cols (mapcar #'(lambda (kn) (df-column df kn)) key-names))
          (n (df-row-count df))
-         (groups (make-hash-table :test 'equal)))
+         (groups (make-hash-table :test 'equal))
+         (order nil))
     (dotimes (i n)
       (let ((key (mapcar #'(lambda (col) (col-ref col i)) key-cols)))
-        (push i (gethash key groups (list)))))
-    ;; Deterministic ordering: by first-seen key, ascending index.
+        (if (gethash key groups)
+            (setf (gethash key groups)
+                  (cons i (gethash key groups)))
+            (progn
+              (push key order)
+              (setf (gethash key groups) (list i))))))
+    ;; Deterministic ordering: by first-seen key, ascending index. Do not rely
+    ;; on maphash iteration order (implementation-specific); iterate over the
+    ;; recorded first-seen order instead.
     (let ((out nil))
-      (maphash #'(lambda (key val)
-                   (push (cons key (sort (copy-list val) #'<)) out))
-                groups)
+      (dolist (key (nreverse order))
+        (let ((val (gethash key groups)))
+          (push (cons key (sort (copy-list val) #'<)) out)))
       (%make-grouping key-names df (nreverse out)))))
 
 
