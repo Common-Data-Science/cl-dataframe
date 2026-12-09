@@ -29,7 +29,8 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
   validation), `2298f71` (lossless NA export + `:na-mask` reconstruction — see
   M5), each with a regression test. ABCL is **38/84** — broken at
-  construction (`make-instance` has no primary methods); deferred. The earlier
+  construction (`make-instance` has no primary methods); deferred as
+  **Epic D** (see below). The earlier
   `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
   resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
@@ -210,6 +211,30 @@ top of the Epic A model, where name-building simplifies to
 
 ---
 
+## Epic D — ABCL support  **(DEFERRED — future epic)**
+
+DECIDED: ABCL support is named **Epic D**. Current state: the suite is
+**38/84** on ABCL — broken at struct construction outright (`make-instance`
+has no primary methods for the structs; the `%make-*` no-arg-`make-instance`
+plus `setf`-on-`slot-value` pattern that works around the ECL-era restriction
+on SBCL/ECL/CCL does not work on ABCL). SBCL/ECL/CCL are green (190/190), so
+this is an implementation-compatibility epic, not a feature epic.
+
+Open questions when it is picked up:
+- **D1. Construction strategy.** Replace the no-arg-`make-instance` pattern
+  with something ABCL accepts (e.g. the generated `make-column`/`make-data-frame`
+  constructors with positional args, a per-implementation `#+` gate, or a
+  small portability shim), or fix whatever makes ABCL reject the current form.
+- **D2. Scope.** Full 190/190 parity on ABCL, or a documented subset?
+- **D3. `loop`/predicate caveats.** Audit the portability rules (no `loop`,
+  no `while`, hand-written accessors) for anything that is ABCL-specific
+  rather than ECL-specific, so the caveats in `AGENTS.md` stay truthful.
+- *Recommendation for when resumed: D1 first with a small spike (one struct,
+  one constructor form) on `abcl --load tests/run.lisp`, then choose the
+  least-invasive pattern that keeps SBCL/ECL/CCL green.*
+
+---
+
 ## Cross-cutting / meta
 
 - **M1. Release scope.** RESOLVED (via Q8): "columns by string **or** number"
@@ -247,7 +272,10 @@ top of the Epic A model, where name-building simplifies to
    access) — the foundation. ✅ DONE.
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
    gated tests. ✅ DONE.
-3. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
+3. **Epic D** (ABCL support) — implementation compatibility; independent of
+   the name/label work. ⏸ DEFERRED (named).
+4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, M2, M3 before implementing.**
-(Q1, Q4–Q8, C1–C7, M1, M4 and M5 are resolved; see A.1–A.5 and Epic C above.)
+**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, D1–D3, M2, M3 before
+implementing.** (Q1, Q4–Q8, C1–C7, M1, M4 and M5 are resolved; see A.1–A.5
+and Epic C above.)
