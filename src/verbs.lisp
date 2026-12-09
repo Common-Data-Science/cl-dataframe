@@ -185,7 +185,10 @@ individual index integers."
 (defun filter (df pred-or-mask)
   "Return a new frame with the rows for which PRED-OR-MASK is true. PRED-OR-MASK
 may be:
-  - a function of the row (a list of the row's values, in column order); or
+  - a function of the row (a list of the row's values, in column order);
+    NOTE: the function path rebuilds the row list per row — O(rows x cols)
+    allocation — which is fine at this library's scale but worth revisiting
+    if frames grow large;
   - a boolean sequence (list, vector, or bit vector) the same length as the
     frame, truthiness selecting rows."
   (let ((n (df-row-count df))
@@ -398,7 +401,15 @@ none."
     (setf (gethash :min tbl)   #'aggr-min)
     (setf (gethash :max tbl)   #'aggr-max)
     tbl)
-  "Map from aggregation keyword to a function applied to a column's values.")
+  "Map from aggregation keyword to a function applied to a column's values.
+
+INVARIANT: no two keywords may map to the same function — agg-token
+relies on this (it scans the table with maphash, whose iteration order
+is implementation-specific, and keeps the LAST keyword whose value is eq
+to the function; with a unique value per keyword the scan order does
+not matter). If an alias is ever added (e.g. :average -> aggr-mean),
+agg-token's result becomes order-dependent and must be reworked (e.g.
+by keeping a keyword->token alist alongside the table).")
 
 (defun numeric-p-type (type)
   "True when the column type TYPE is numeric."
@@ -424,7 +435,8 @@ Signals an error for an unknown keyword."
 (defun agg-token (f)
   "Return the naming token for an aggregation function: the name of the
 keyword that maps to F in *aggregations*, or the string FN if F is not a
-built-in aggregation function."
+built-in aggregation function. Correct only under the *aggregations*
+invariant (one function per keyword); see the note there."
   (let ((token "FN"))
     (maphash #'(lambda (k v)
                  (when (eq v f)

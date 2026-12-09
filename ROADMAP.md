@@ -34,10 +34,10 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
   resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
-  "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
-  `#+NIL` (Epic C, paused).
-- **No `aggregate`-rewrite work is in flight** (the earlier in-progress rewrite
-  was reverted); only the partial Epic A landing exists. No `.old` backups are
+  "exported-but-undefined" note is resolved. `#:aggregate` is **live** (no
+  `#+NIL`; Epic C landed — see Epic C above).
+- **No rewrite work is in flight.** Epic A (through A.5) and Epic C are both
+  landed and committed; the working tree is clean. No `.old` backups are
   pending.
 
 ---
@@ -264,6 +264,12 @@ Open questions when it is picked up:
   mask plus column identity already record *where* and *which*, and sentinels
   cannot live in typed numeric vectors). Demo: `df-na-demo` in
   `examples/demo.lisp`.
+- **M6. Name of the exported `row` function.** OPEN. `cdf:row` is a very
+generic exported name (collision-prone for consumers); `df-row` would be
+safer but is an API break — gated on M2 (backward-compat policy). The
+hardening bundle documented the NA hazard on `col-data`, the `agg-token`
+invariant, and the `filter` function-path cost in docstrings (no behaviour
+change); the `row` rename is the one item deliberately NOT done, pending M2.
 
 ---
 
@@ -276,6 +282,6 @@ Open questions when it is picked up:
    the name/label work. ⏸ DEFERRED (named).
 4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, D1–D3, M2, M3 before
+**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, D1–D3, M2, M3, M6 before
 implementing.** (Q1, Q4–Q8, C1–C7, M1, M4 and M5 are resolved; see A.1–A.5
 and Epic C above.)

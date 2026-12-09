@@ -43,7 +43,14 @@ type already rules out NIL.")
 (defun col-name (c)  (slot-value c 'name))
 (defun (setf col-name) (v c) (setf (slot-value c 'name) v))
 (defun col-type (c)  (slot-value c 'type))
-(defun col-data (c)  (slot-value c 'data))
+(defun col-data (c)
+  "Return the raw data vector of COL. WARNING: this bypasses the NA mask —
+positions marked NA still hold the type's filler (or a stale value after
+col-set!), so reading col-data directly can observe values that are not
+the column's logical contents. When NAs may be present, go through
+col-ref / col-null-p instead; the only NA-free use is col-data on a
+column whose NA mask is NIL."
+  (slot-value c 'data))
 (defun col-na-mask (c) (slot-value c 'na-mask))
 (defun (setf col-na-mask) (v c) (setf (slot-value c 'na-mask) v))
 
