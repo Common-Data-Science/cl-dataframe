@@ -6,12 +6,15 @@ status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
 >> **Current status:** the suite compiles and runs on **SBCL, ECL and CCL** —
-> **152/152 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
+> **175/175 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
 > fixed (the `setf` now sits inside the inner `let`). Epic A is landed through
 > A.5 (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
 > 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
-> (`aggregate` re-enabled, 5 tests live). `string-to-symbol` is fully removed
-> from `src/`. **ABCL is broken** at struct construction (`make-instance` has no
+> (`aggregate` re-enabled, 5 tests live). Since the 152/152 baseline, three
+> reviewed fix sets landed with regression tests: `1b07c9d` (error-report +
+> print-object), `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3`
+> (`rbind` target validation). `string-to-symbol` is fully removed from
+> `src/`. **ABCL is broken** at struct construction (`make-instance` has no
 > primary methods); deferred. Verification is on SBCL (reference) + ECL + CCL.
 > See *Current state* / *Build & test status* in `AGENTS.md`.
 

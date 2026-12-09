@@ -24,10 +24,13 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **152/152, 0 FAILED, 0 ERRORED** — green.
-  ABCL is **38/84** — broken at construction (`make-instance` has no primary
-  methods); deferred. The earlier `CBIND` / `MUTATE/REPLACE` /
-  `MUTATE/ADD-AND-REPLACE` errors are all resolved.
+- **Test status:** SBCL, ECL and CCL **175/175, 0 FAILED, 0 ERRORED** — green.
+  Since the 152/152 baseline: `1b07c9d` (error-report + print-object fixes),
+  `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3` (`rbind` target
+  validation), each with a regression test. ABCL is **38/84** — broken at
+  construction (`make-instance` has no primary methods); deferred. The earlier
+  `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
+  resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
   "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
   `#+NIL` (Epic C, paused).
@@ -201,7 +204,8 @@ top of the Epic A model, where name-building simplifies to
   function works via the general `fun` argument (no special-casing), and the
   naming helper is `agg-token` (replacing `fun-name`).
 - **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
-  from all 5 tests; the suite is green on SBCL/ECL/CCL (152/152).
+  from all 5 tests; the suite was green on SBCL/ECL/CCL at the time (152/152;
+  175/175 now).
 
 ---
 

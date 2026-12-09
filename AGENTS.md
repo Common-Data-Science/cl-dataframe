@@ -24,6 +24,10 @@ spirit of R data frames: an ordered list of equal-length *typed columns*
 
 ```
 cl-dataframe.asd          System definition (src/ + tests/ systems).
+ROADMAP.md                Open design questions and future epics.
+SKILLS.md                 Reusable step-by-step recipes.
+slime-ex.lisp             Experimentation file for SLIME.
+.gitignore                Excludes *.fas / *.fasl and other artifacts.
 src/
   package.lisp            Package definition (defpackage cl-dataframe / cdf).
   types.lisp              Type specs + the typed-vector storage primitive.
@@ -57,15 +61,17 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **152/152** | Green — primary; verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | **152/152** | Green — builds `src/verbs.lisp` and passes the full verb suite. No longer deferred. |
-| CCL   | `/opt/local/bin/ccl64` | **152/152** | Green — `GROUP-BY` ordering is now deterministic (`e2df5c7`). |
+| SBCL  | `/opt/local/bin/sbcl`  | **175/175** | Green — primary; verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **175/175** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
+| CCL   | `/opt/local/bin/ccl64` | **175/175** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
 | ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
 
-- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 152/152. The last
-  blocker — the `cbind` paren bug — is fixed: the `setf` now sits inside the
-  inner `let` and the stray `)` is dropped (verified functionally and by the
-  `cbind` test).
+- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 175/175. Since the
+  152/152 baseline, three reviewed-and-committed fix sets landed (each with a
+  regression test, each verified to fail against the pre-fix source):
+  `1b07c9d` (column-length-mismatch report + print-object tag), `7e27d01`
+  (`col-set!` reconciled with the `:object`-NIL model), `b178fe3` (`rbind`
+  target validation).
 - **Epic A is landed through A.5** (commits `4c209d8` + `493e0be` + `e25d113` +
   `e2df5c7` + `ad050ca`): `coerce-name` + `:test 'equal` everywhere, deterministic
   `group-by` ordering (`e2df5c7`), and 0-based positional access in
@@ -82,12 +88,13 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   `make-instance` has no primary methods, the ECL-era restriction the
   `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
   on ABCL. It is deferred.
-- No pending `.old` backups: the working tree is clean. Per the `.old`
+- Pending proposals: the three `.md.old` doc-refresh backups (AGENTS/ROADMAP/
+  SKILLS) are pending review — delete them to approve. Per the `.old`
   convention, a `NAME.old` file is a pending proposal — the user deletes it to
   approve (equivalent to a commit).
 
 The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
-obsolete — superseded by the Epic A work.
+obsolete — superseded by the Epic A work and the post-review fix sets.
 
 ## How to build and test
 
@@ -100,10 +107,10 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL and ECL are green (134/134). **CCL is one `GROUP-BY`
-> test away.** **ABCL is broken** at struct construction (`make-instance` has no
-> primary methods). Verification runs on **SBCL** as the reference; ECL is a
-> second green target.
+> **Status today:** SBCL, ECL and CCL are all green (**175/175**).
+> **ABCL is broken** at struct construction (`make-instance` has no
+> primary methods); deferred. Verification runs on **SBCL** as the reference;
+> ECL and CCL are second/third green targets.
 
 Run the full test suite (sets process exit status 0 on success, non-zero on
 failure):
@@ -226,8 +233,10 @@ tests. All four are committed.
   string-only name-building (`format nil "~A-~A" …`), per-column `fun` resolution
   (`resolve-agg-fun`, default `:mean` for absent columns), a clean `agg-token`
   naming helper, and NA-aware type inference (`make-column` infers from
-  non-missing values). SBCL/ECL/CCL green at **152/152**; ABCL is broken at
-  construction (deferred).
+  non-missing values). SBCL/ECL/CCL green at **175/175**; ABCL is broken at
+  construction (deferred). Since then: `1b07c9d` (error-report + print-object
+  fixes), `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3` (`rbind`
+  target validation) — each with a regression test.
 - **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)
@@ -235,7 +244,7 @@ tests. All four are committed.
 - **`cbind` paren bug — RESOLVED.** The `setf` now sits inside the inner `let`
   and the stray `)` was dropped; `cbind` builds a new frame correctly (3-col
   result from a 2-col frame + 1 new column, input untouched). The `cbind` test
-  passes and the suite is 129/129.
+  passes (suite 129/129 at the time; 175/175 now).
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
@@ -243,9 +252,9 @@ tests. All four are committed.
   `src/`.
 - **`#:aggregate` — RESOLVED (Epic C).** `aggregate` is re-enabled (no `#+NIL`)
   and its 5 tests are live; `#:aggregate` remains `:export`ed and now works.
-- **`tests/run.lisp` header** — the stale "Roswell / `ros run`" mention is fixed
-  in this proposal: the header now describes only the SBCL + `~/quicklisp`
-  invocation. Resolved when this change is approved.
+- **`tests/run.lisp` header — RESOLVED.** The stale "Roswell / `ros run`"
+  mention was removed; the header describes only the SBCL + `~/quicklisp`
+  invocation.
 
 ## Working rules & approach
 
@@ -323,6 +332,13 @@ review used for this very document.)
   (whereas lists and strings compare fine), even though `map #'equal` shows the
   elements are equal. To compare a sequence/array against an expected value, use
   `(every #'equal EXPECTED ACTUAL)` rather than a whole-vector `equal`.
+- **`with-output-to-string` does not rebind `*standard-output*` in this
+  environment.** Verified empirically on this SBCL build: inside its body,
+  `(eq s *standard-output*)` is `NIL`, so `(print df)` / `(format t ...)` escape
+  to the terminal while the captured string stays empty. Capture output with an
+  explicit stream instead — `(make-string-output-stream)` +
+  `get-output-stream-string` — and pass the stream explicitly to
+  `print`/`princ`/`print-data-frame` (this is what the print tests do).
 - **No `while`, no `loop`, no `t`-in-lambda-list, no `defstruct` slot options**
   (see *Portability caveats*).
 
