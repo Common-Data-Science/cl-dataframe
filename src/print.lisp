@@ -75,9 +75,9 @@ NAME-MAX, when a positive integer, limits the printed header column width."
 
 (defmethod print-object ((df data-frame) stream)
   (let ((*print-pretty* nil))
-    (format stream "#<data-frame ~A x ~A: ~A>"
+    (format stream "#<data-frame ~A x ~A: ~A>~%"
             (df-row-count df) (length (df-columns df))
-            (mapcar #'identity (df-names df)))
+            (df-names df))
     (print-data-frame df stream)))
 
 (defmethod print-object ((g grouping) stream)

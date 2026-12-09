@@ -602,3 +602,45 @@ as-is."
     ;; Group 2: (30+40)/2 = 35.0
     (is (equal  35.0d0 (col-ref (df-column out "V-MEAN") 1)))))
 
+
+;;; --------------------------------------------------------------------------
+;;; Regressions
+;;;
+;;; Guards for previously-fixed defects. Each test names the bug it pins.
+
+(test df/column-length-mismatch-report-slots
+  ;; Regression: check-equal-lengths used to pass the whole (NAME . LENGTH)
+  ;; cons list to :lengths and a cons to :column, so the report read
+  ;; "Column (B . 2) has length ((B . 2)); ...". The condition must now
+  ;; carry the offending column's NAME (a string) and LENGTH (an integer)
+  ;; in separate slots, and the report must read cleanly. The slot readers
+  ;; are internal, so they are referenced with the qualified name.
+  (let ((cmm
+          (handler-case
+              (make-data-frame
+               (list (make-column "A" '(1 2 3))
+                     (make-column "B" '(1 2))))
+            (column-length-mismatch (c) c))))
+    (is (equal "B" (cl-dataframe::cmm-column cmm)))
+    (is (equal 2 (cl-dataframe::cmm-lengths cmm)))
+    (let ((msg (format nil "~A" cmm)))
+      (is (equal t (not (null (search "Column B has length 2" msg))))))))
+
+(test print/print-object-tag-then-table
+  ;; Regression: print-object emitted the "#<data-frame ...>" tag with no
+  ;; trailing newline, gluing the R-style table onto the same line. The tag
+  ;; must now occupy its own line, followed by the table. An explicit string
+  ;; stream is used (not with-output-to-string): in this environment the
+  ;; latter does not rebind *standard-output*, so (print df) would escape
+  ;; to the terminal.
+  (let* ((df (iris-frame))
+         (s (make-string-output-stream)))
+    (print df s)
+    (let ((out (get-output-stream-string s)))
+      (is (equal t (not (null (search "#<data-frame 5 x 3:" out)))))
+      (is (equal t (not (null (search "NAME (STRING)" out)))))
+      ;; The tag line ends at the closing ">" with a newline next (or end).
+      (let ((gt (position #\> out :test #'char=)))
+        (is (equal t
+                   (or (char= (char out (1+ gt)) #\Newline)
+                       (= (1+ gt) (length out)))))))))

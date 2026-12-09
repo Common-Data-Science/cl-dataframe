@@ -63,9 +63,13 @@ same length."
       (unless (eql (col-length col) n)
         (push (cons (col-name col) (col-length col)) bad)))
     (when bad
-      (error 'column-length-mismatch
-             :lengths bad
-             :column (car bad)))))
+      ;; BAD holds (NAME . LENGTH) conses in reverse order; the offending
+      ;; column's name and length go to the condition slots separately, so
+      ;; the report reads "Column B has length 2; ...".
+      (let ((offender (car (last bad))))
+        (error 'column-length-mismatch
+               :lengths (cdr offender)
+               :column (car offender))))))
 
 ;; This build rejects keyword initargs on structure instances and does not
 ;; accept defstruct slot options, so we build each struct with a no-arg
