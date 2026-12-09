@@ -61,17 +61,18 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **175/175** | Green — primary; verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | **175/175** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
-| CCL   | `/opt/local/bin/ccl64` | **175/175** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
+| SBCL  | `/opt/local/bin/sbcl`  | **190/190** | Green — primary; verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **190/190** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
+| CCL   | `/opt/local/bin/ccl64` | **190/190** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
 | ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
 
-- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 175/175. Since the
-  152/152 baseline, three reviewed-and-committed fix sets landed (each with a
-  regression test, each verified to fail against the pre-fix source):
-  `1b07c9d` (column-length-mismatch report + print-object tag), `7e27d01`
-  (`col-set!` reconciled with the `:object`-NIL model), `b178fe3` (`rbind`
-  target validation).
+- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 190/190. Since the
+  152/152 baseline, four reviewed-and-committed change sets landed (each with
+  regression tests, each verified to fail against the pre-change source):
+  `17de4d0` (column-length-mismatch report + print-object tag), `c620b43`
+  (`col-set!` reconciled with the `:object`-NIL model), `c057823` (`rbind`
+  target validation), and `2298f71` (lossless `(vector . na-mask)` export from
+  `as-list-of-lists` + `make-column :na-mask` reconstruction + `df-na-demo`).
 - **Epic A is landed through A.5** (commits `4c209d8` + `493e0be` + `e25d113` +
   `e2df5c7` + `ad050ca`): `coerce-name` + `:test 'equal` everywhere, deterministic
   `group-by` ordering (`e2df5c7`), and 0-based positional access in
@@ -89,9 +90,9 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
   on ABCL. It is deferred.
 - Pending proposals: the three `.md.old` doc-refresh backups (AGENTS/ROADMAP/
-  SKILLS) are pending review — delete them to approve. Per the `.old`
-  convention, a `NAME.old` file is a pending proposal — the user deletes it to
-  approve (equivalent to a commit).
+  SKILLS) for this status update are pending review — delete them to approve.
+  Per the `.old` convention, a `NAME.old` file is a pending proposal — the
+  user deletes it to approve (equivalent to a commit).
 
 The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
 obsolete — superseded by the Epic A work and the post-review fix sets.
@@ -107,7 +108,7 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL, ECL and CCL are all green (**175/175**).
+> **Status today:** SBCL, ECL and CCL are all green (**190/190**).
 > **ABCL is broken** at struct construction (`make-instance` has no
 > primary methods); deferred. Verification runs on **SBCL** as the reference;
 > ECL and CCL are second/third green targets.
@@ -233,10 +234,11 @@ tests. All four are committed.
   string-only name-building (`format nil "~A-~A" …`), per-column `fun` resolution
   (`resolve-agg-fun`, default `:mean` for absent columns), a clean `agg-token`
   naming helper, and NA-aware type inference (`make-column` infers from
-  non-missing values). SBCL/ECL/CCL green at **175/175**; ABCL is broken at
-  construction (deferred). Since then: `1b07c9d` (error-report + print-object
-  fixes), `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3` (`rbind`
-  target validation) — each with a regression test.
+  non-missing values). SBCL/ECL/CCL green at **190/190**; ABCL is broken at
+  construction (deferred). Since then: `17de4d0` (error-report + print-object
+  fixes), `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind`
+  target validation), `2298f71` (lossless NA export + `:na-mask`
+  reconstruction) — each with a regression test.
 - **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)
@@ -244,7 +246,7 @@ tests. All four are committed.
 - **`cbind` paren bug — RESOLVED.** The `setf` now sits inside the inner `let`
   and the stray `)` was dropped; `cbind` builds a new frame correctly (3-col
   result from a 2-col frame + 1 new column, input untouched). The `cbind` test
-  passes (suite 129/129 at the time; 175/175 now).
+  passes (suite 129/129 at the time; 190/190 now).
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The

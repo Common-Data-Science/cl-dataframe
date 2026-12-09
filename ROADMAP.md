@@ -24,10 +24,11 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **175/175, 0 FAILED, 0 ERRORED** — green.
-  Since the 152/152 baseline: `1b07c9d` (error-report + print-object fixes),
-  `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3` (`rbind` target
-  validation), each with a regression test. ABCL is **38/84** — broken at
+- **Test status:** SBCL, ECL and CCL **190/190, 0 FAILED, 0 ERRORED** — green.
+  Since the 152/152 baseline: `17de4d0` (error-report + print-object fixes),
+  `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
+  validation), `2298f71` (lossless NA export + `:na-mask` reconstruction — see
+  M5), each with a regression test. ABCL is **38/84** — broken at
   construction (`make-instance` has no primary methods); deferred. The earlier
   `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
   resolved.
@@ -205,7 +206,7 @@ top of the Epic A model, where name-building simplifies to
   naming helper is `agg-token` (replacing `fun-name`).
 - **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
   from all 5 tests; the suite was green on SBCL/ECL/CCL at the time (152/152;
-  175/175 now).
+  190/190 now).
 
 ---
 
@@ -224,6 +225,20 @@ top of the Epic A model, where name-building simplifies to
   RESOLVED — the `verbs.lisp.old` / `dataframe-tests.lisp.old` from the
   reverted `aggregate` attempt no longer exist (verified); no `.old` backups
   are pending.
+- **M5. NA representation for `as-list-of-lists`.** RESOLVED → **Option 2**
+  (`2298f71`): the function returns a list of `(VECTOR . NA-MASK)` pairs —
+  the vector keeps the type's filler at NA slots and the mask (NIL when the
+  column has no NAs) records missingness exactly; the mask is a copy, so the
+  result never aliases the input frame. The reconstruction path is
+  `make-column` with the new `:na-mask` keyword (the mask alone decides
+  missingness; a NIL at an unmasked slot of an `:object` column is a value).
+  Rejected alternatives: Option 1 (return lists — loses the typed-vector
+  representation), Option 3 (keep vectors, document the lossy filler — a
+  documented footgun), Option 4 (widen numeric columns to `t` — drops the
+  typed promise), and numbered NA sentinel symbols (`*NA:1*`…`*NA:5*` — the
+  mask plus column identity already record *where* and *which*, and sentinels
+  cannot live in typed numeric vectors). Demo: `df-na-demo` in
+  `examples/demo.lisp`.
 
 ---
 
@@ -235,4 +250,4 @@ top of the Epic A model, where name-building simplifies to
 3. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
 **Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, M2, M3 before implementing.**
-(Q1, Q4–Q8, C1–C7, M1 and M4 are resolved; see A.1–A.5 and Epic C above.)
+(Q1, Q4–Q8, C1–C7, M1, M4 and M5 are resolved; see A.1–A.5 and Epic C above.)
