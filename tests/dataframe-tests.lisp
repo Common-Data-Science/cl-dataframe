@@ -375,9 +375,37 @@ as-is."
                (df-names df)))))
 
 (test df/as-list-of-lists
+  ;; Each element is a (VECTOR . NA-MASK) pair; iris-frame has no NAs, so
+  ;; the mask is NIL and the vector holds the values.
   (let ((df (iris-frame)))
     (is (every #'equal '("a" "b" "c" "d" "e")
-		(first (as-list-of-lists df))))))
+               (car (first (as-list-of-lists df)))))))
+
+(test df/as-list-of-lists-preserves-na
+  ;; Regression: as-list-of-lists used to return bare vectors with NAs
+  ;; rendered as the type's filler value, so a NA in a fixnum column came
+  ;; back as 0 — indistinguishable from a real zero. It now returns
+  ;; (VECTOR . NA-MASK) pairs: the vector keeps the filler at NA positions
+  ;; and the mask marks them exactly; a column with no NAs gets a NIL
+  ;; mask. The mask is a COPY, so mutating the result cannot touch the
+  ;; input frame.
+  (let* ((df (make-data-frame
+              (list (make-column "x" (list 1 *na* 3))
+                    (make-column "y" (list 1 2 3)))))
+         (out (as-list-of-lists df))
+         (x (first out))
+         (y (second out)))
+    ;; NA column: mask present, position 1 marked, filler at the NA slot.
+    (is (equal t (not (null (cdr x)))))
+    (is (equal 1 (aref (cdr x) 1)))
+    (is (equal 0 (aref (car x) 1)))
+    (is (equal 1 (aref (car x) 0)))
+    (is (equal 3 (aref (car x) 2)))
+    ;; NA-free column: NIL mask.
+    (is (equal nil (cdr y)))
+    ;; The mask is a copy: mutating it leaves the input column untouched.
+    (setf (aref (cdr x) 1) 0)
+    (is (equal 1 (aref (cl-dataframe::col-na-mask (df-column df "x")) 1)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Verbs: selection
@@ -704,3 +732,26 @@ as-is."
       (is (equal 4 (df-row-count out)))
       (is (equal '(1 2 3 4)
                  (coerce (col-data (df-column out "A")) 'list))))))
+
+(test col/na-mask-reconstruction-path
+  ;; The reconstruction path for the (VECTOR . NA-MASK) pairs
+  ;; as-list-of-lists returns: make-column with :na-mask lets the mask
+  ;; alone decide missingness, so an exported pair rebuilds an identical
+  ;; column — including a NA in a fixnum column, whose exported vector
+  ;; holds the filler 0 at the NA slot (the mask rules, not the value).
+  ;; A mask whose length disagrees with the data is an error.
+  (let* ((df (make-data-frame (list (make-column "x" (list 1 *na* 3)))))
+         (pair (first (as-list-of-lists df)))
+         (col (make-column "x" (car pair) :na-mask (cdr pair))))
+    (is (equal t (col-null-p col 1)))
+    (is (equal 1 (col-ref col 0)))
+    (is (equal 3 (col-ref col 2)))
+    (is (equal :fixnum (col-type col)))
+    ;; A boolean-style mask works too: t marks NA.
+    (let ((col2 (make-column "y" (vector "a" "b") :type :object
+                             :na-mask (vector nil t))))
+      (is (equal nil (col-null-p col2 0)))
+      (is (equal t (col-null-p col2 1)))
+      (is (equal "a" (col-ref col2 0))))
+    ;; Length mismatch is an error.
+    (should-error (make-column "x" (vector 1 2 3) :na-mask (vector 0 1)))))
