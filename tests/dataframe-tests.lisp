@@ -512,18 +512,18 @@ as-is."
     (is (equal  3 (length (grouping-groups g))))
     (is (equal  2 (length (cdr (first (grouping-groups g))))))))
 
-#+NIL(test aggregate/mean
+(test aggregate/mean
   (let* ((df (iris-frame))
          (out (aggregate df :group :fun :mean)))
-    (is (equal  '(group height-mean) (df-names out)))
+    (is (equal  '("GROUP" "HEIGHT-MEAN") (df-names out)))
     ;; Group 1: (10,20)/2 = 15.0
-    (is (equal  15.0d0 (col-ref (df-column out :height-mean) 0)))
+    (is (equal  15.0d0 (col-ref (df-column out "HEIGHT-MEAN") 0)))
     ;; Group 2: (30,40)/2 = 35.0
-    (is (equal  35.0d0 (col-ref (df-column out :height-mean) 1)))
+    (is (equal  35.0d0 (col-ref (df-column out "HEIGHT-MEAN") 1)))
     ;; Group 3: 50.0
-    (is (equal  50.0d0 (col-ref (df-column out :height-mean) 2)))))
+    (is (equal  50.0d0 (col-ref (df-column out "HEIGHT-MEAN") 2)))))
 
-#+NIL(test aggregate/sum-and-count
+(test aggregate/sum-and-count
   (let* ((df (iris-frame))
          (out (aggregate df :group
                          :fun (make-hash-table :test 'equal)
@@ -531,18 +531,18 @@ as-is."
     ;; No per-column fun given; default :mean.
     (is (equal  3 (df-row-count out)))))
 
-#+NIL(test aggregate/sum
+(test aggregate/sum
   (let* ((df (iris-frame))
          (out (aggregate df :group :fun :sum)))
-    (is (equal  30.0d0 (col-ref (df-column out :height-sum) 0)))
-    (is (equal  70.0d0 (col-ref (df-column out :height-sum) 1)))))
+    (is (equal  30.0d0 (col-ref (df-column out "HEIGHT-SUM") 0)))
+    (is (equal  70.0d0 (col-ref (df-column out "HEIGHT-SUM") 1)))))
 
-#+NIL(test aggregate/custom-function
+(test aggregate/custom-function
   (let* ((df (iris-frame))
          (out (aggregate df :group :fun #'(lambda (xs)
-                                            (apply #'- xs 0)))))
+                                            (reduce #'+ xs :initial-value 0.0d0)))))
     ;; group-mean replaced by a custom fn: sum of heights.
-    (is (equal  30.0d0 (col-ref (df-column out (intern "HEIGHT-FN")) 0)))))
+    (is (equal  30.0d0 (col-ref (df-column out "HEIGHT-FN") 0)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; NA propagation through verbs
@@ -592,13 +592,13 @@ as-is."
     (print-data-frame df s)
     (is (equal t (not (null (search "NA" (get-output-stream-string s))))))))
 
-#+NIL(test aggregate/ignores-na
+(test aggregate/ignores-na
   (let* ((df (from-list-of-lists
               (list '(1 1 2 2) (list 10.0d0 *na* 30.0d0 40.0d0))
               '(:g :v)))
          (out (aggregate df :g :fun :mean)))
     ;; Group 1: only 10.0d0 is present -> 10.0
-    (is (equal  10.0d0 (col-ref (df-column out :v-mean) 0)))
+    (is (equal  10.0d0 (col-ref (df-column out "V-MEAN") 0)))
     ;; Group 2: (30+40)/2 = 35.0
-    (is (equal  35.0d0 (col-ref (df-column out :v-mean) 1)))))
+    (is (equal  35.0d0 (col-ref (df-column out "V-MEAN") 1)))))
 

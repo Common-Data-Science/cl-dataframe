@@ -15,12 +15,16 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `df-without-columns`, `add-column`, `mutate` and `group-by`. `df-names`
   returns a **list of strings** (D-REPR decided and enforced by the
   `df/names-is-a-list` test).
+- **Epic C is landed** — `aggregate` and its 5 tests are live on SBCL/ECL/CCL
+  (152/152): string-only name-building, per-column `fun` resolution with
+  `:mean` default, `reduce`-based custom functions (SBCL `apply` workaround),
+  NA-aware type inference in `make-column`, and the `#+NIL` gates dropped.
 - **A.1–A.5 are COMPLETE** — `string-to-symbol` is fully removed from `src/`,
   `cbind`'s paren bug is fixed, `group-by` ordering is deterministic across
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **142/142, 0 FAILED, 0 ERRORED** — green.
+- **Test status:** SBCL, ECL and CCL **152/152, 0 FAILED, 0 ERRORED** — green.
   ABCL is **38/84** — broken at construction (`make-instance` has no primary
   methods); deferred. The earlier `CBIND` / `MUTATE/REPLACE` /
   `MUTATE/ADD-AND-REPLACE` errors are all resolved.
@@ -162,46 +166,42 @@ decision. Open questions when it is picked up:
 
 ---
 
-## Epic C — `aggregate`  **(PAUSED — resume against the Epic A model)**
+## Epic C — `aggregate`  ✅ DONE
 
-The `aggregate` function and its 5 tests are gated behind `#+NIL`
-(`verbs.lisp:383`; tests at 488, 499, 507, 513, 532). The in-progress rewrite
-was reverted to keep the build green. Design notes preserved from that attempt
-(to be redone on top of Epic A, where name-building simplifies to
+`aggregate` and its 5 tests are live (no `#+NIL`). The rewrite was done on
+top of the Epic A model, where name-building simplifies to
 `(format nil "~A-~A" name token)` — no `intern` / `symbol-name` /
-`symbol-package`):
+`symbol-package`:
 
-- **C1. Name-building.** Once names are strings, an aggregated column is simply
+- **C1. Name-building.** RESOLVED → an aggregated column is simply
   `(format nil "~A-~A" (col-name tcol) token)` where `token` is the keyword's
-  name or `"FN"` for an anonymous function. Drop the `symbol-package`/`intern`
-  dance (it was the source of the earlier keyword/package mismatch).
-- **C2. FUN resolution.** `fun` is a function, an aggregation keyword
-  (`*aggregations*`: `:count :sum :mean :min :max`, `verbs.lisp:368`), or a
-  hash table mapping column names → keyword/function; a column **absent** from
-  the table falls back to the default `:mean` (confirmed by
-  `aggregate/sum-and-count`). A helper resolves per-column; `functionp` must be
-  checked **before** `gethash` so a function stored in the table is never
-  (mis)compared against the keyword keys of `*aggregations*`.
-- **C3. SBCL type-inference bug.** `aggregate/custom-function` errored at
-  runtime with `SIMPLE-TYPE-ERROR … (VALUES-LIST 0)` when a user lambda using
-  `apply` (e.g. `#'(lambda (xs) (apply #'+ xs 0))`) was `funcall`-ed. Not yet
-  root-caused; reproduce in isolation before fixing. *Possible workaround:
-  avoid the construct that trips SBCL's type inference, or
-  `declare (type function)` guards.*
-- **C4. NA-aware numeric inference.** `aggregate/ignores-na` needs a column of
-  doubles-with-`*na*` to be recognised as numeric. Today `infer-type`
-  (types.lisp:270) ignores only `nil`, so a value equal to `*na*` (a cons)
-  widens the column to `:object` and it is then excluded as non-numeric. Fix
-  options: (a) `make-column` infers its type from the **non-missing** values
-  only; (b) `infer-type` also skips the `*na*` marker. Needs a decision + a
-  regression check across the existing NA tests.
-- **C5. Test typo.** `aggregate/custom-function`'s lambda is
-  `(apply #'- xs 0)` but the comment and expected value (`30.0d0`) describe a
-  **sum**; should be `(apply #'+ xs 0)`.
+  name (via the new `agg-token` helper) or `"FN"` for an anonymous function.
+  The `symbol-package`/`intern` dance is dropped.
+- **C2. FUN resolution.** RESOLVED → `resolve-agg-fun` resolves per-column:
+  `fun` is a function, an aggregation keyword (`*aggregations*`: `:count :sum
+  :mean :min :max`), or a hash table mapping column names → keyword/function;
+  a column **absent** from the table falls back to the default `:mean`.
+  `functionp` is checked **before** `gethash` so a function stored in the
+  table is never (mis)compared against the keyword keys of `*aggregations*`.
+- **C3. SBCL type-inference bug.** RESOLVED → root-caused: `(apply #'+ xs 0)`
+  trips SBCL's type inference at compile time (`SIMPLE-TYPE-ERROR …
+  (VALUES-LIST 0)`). The custom-function test lambda now uses
+  `(reduce #'+ xs :initial-value 0.0d0)` instead — same sum, no buggy
+  construct.
+- **C4. NA-aware numeric inference.** RESOLVED → option (a): `make-column`
+  infers its type from the **non-missing** values only (filtering `nil` and
+  `*na*` before `infer-type`). Done in `column.lisp`, not `infer-type`, so
+  `types.lisp` stays `*na*`-free and `infer-type`'s contract is unchanged.
+  Verified by the `aggregate/ignores-na` test plus the existing NA tests.
+- **C5. Test typo.** RESOLVED → the lambda now computes the **sum**
+  (`(reduce #'+ xs :initial-value 0.0d0)`), matching the comment and expected
+  value (`30.0d0`).
 - **C6. `#'+`/`#'-`/`#'min`/`#'max` as aggregation functions** and the
-  `fun-name` helper were part of the reverted draft; re-derive cleanly.
-- **C7. Re-enable.** Drop the `#+NIL` on the function and on the 5 tests once
-  C1–C6 are resolved, and confirm the suite returns to a green baseline.
+  `fun-name` helper were part of the reverted draft; re-derived cleanly: any
+  function works via the general `fun` argument (no special-casing), and the
+  naming helper is `agg-token` (replacing `fun-name`).
+- **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
+  from all 5 tests; the suite is green on SBCL/ECL/CCL (152/152).
 
 ---
 
@@ -225,10 +225,10 @@ was reverted to keep the build green. Design notes preserved from that attempt
 
 ### Suggested order (recommendation, not a decision)
 1. **Epic A** (column names → strings; lenient; case-sensitive; core numeric
-   access) — the foundation.
+   access) — the foundation. ✅ DONE.
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
-   gated tests.
-3. **Epic B** (row labels) — later, separate release(s).
+   gated tests. ✅ DONE.
+3. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, C1–C7, M2, M3 before
-implementing.** (Q1, Q4–Q8, M1 and M4 are resolved; see A.1–A.5 above.)
+**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, M2, M3 before implementing.**
+(Q1, Q4–Q8, C1–C7, M1 and M4 are resolved; see A.1–A.5 and Epic C above.)

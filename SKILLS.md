@@ -5,15 +5,15 @@ Reusable, step-by-step recipes for common tasks in **cl-dataframe**. Read
 status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
->> **Current status:** the suite compiles and runs on **SBCL and ECL** —
-> **134/134 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
-> fixed (the `setf` now sits inside the inner `let`). The A.2 name-migration is
-> complete: `mutate`/`group-by` use `coerce-name` + `:test 'equal` (commits
-> `493e0be`, `e25d113`); `string-to-symbol` is fully removed from `src/`.
-> **CCL is one `GROUP-BY` test away** (133/134); **ABCL is broken** at struct
-> construction (`make-instance` has no primary methods). Verification is on
-> SBCL (reference) + ECL. See *Current state* / *Build & test status* in
-> `AGENTS.md`.
+>> **Current status:** the suite compiles and runs on **SBCL, ECL and CCL** —
+> **152/152 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
+> fixed (the `setf` now sits inside the inner `let`). Epic A is landed through
+> A.5 (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
+> 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
+> (`aggregate` re-enabled, 5 tests live). `string-to-symbol` is fully removed
+> from `src/`. **ABCL is broken** at struct construction (`make-instance` has no
+> primary methods); deferred. Verification is on SBCL (reference) + ECL + CCL.
+> See *Current state* / *Build & test status* in `AGENTS.md`.
 
 ---
 
@@ -32,8 +32,8 @@ An alternative way to offer a fix for review, use only when requested.
 
 1. Remove stale output first: `rm -f src/*.fas src/*.fasl`.
 2. Run the suite on SBCL (primary): `sbcl --non-interactive --load tests/run.lisp`.
-   ECL is also green: `ecl --load tests/run.lisp`. CCL is one `GROUP-BY` test
-   away (`ccl64 --load tests/run.lisp`); ABCL is broken at construction
+   ECL and CCL are also green: `ecl --load tests/run.lisp`,
+   `ccl64 --load tests/run.lisp`. ABCL is broken at construction
    (`abcl --load tests/run.lisp`).
 3. Get a compact summary by piping through the parser:
    `sbcl --non-interactive --load tests/run.lisp 2>&1 | python3

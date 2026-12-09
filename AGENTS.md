@@ -57,26 +57,31 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **134/134** | Green — primary; verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | **134/134** | Green — builds `src/verbs.lisp` and passes the full verb suite. No longer deferred. |
-| CCL   | `/opt/local/bin/ccl64` | **133/134** | One failure: `GROUP-BY` (a 2-member group's index list comes back with 1 element). |
+| SBCL  | `/opt/local/bin/sbcl`  | **152/152** | Green — primary; verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **152/152** | Green — builds `src/verbs.lisp` and passes the full verb suite. No longer deferred. |
+| CCL   | `/opt/local/bin/ccl64` | **152/152** | Green — `GROUP-BY` ordering is now deterministic (`e2df5c7`). |
 | ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
 
-- **SBCL/ECL: 0 FAILED, 0 ERRORED.** Both green at 134/134. The last blocker —
-  the `cbind` paren bug — is fixed: the `setf` now sits inside the inner `let`
-  and the stray `)` is dropped (verified functionally and by the `cbind` test).
-- The **A.2 name-migration is complete**: `mutate` and `group-by` now use
-  `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`), so
-  `string-to-symbol` no longer exists — fully removed from `src/`; no dead code
-  remains.
+- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 152/152. The last
+  blocker — the `cbind` paren bug — is fixed: the `setf` now sits inside the
+  inner `let` and the stray `)` is dropped (verified functionally and by the
+  `cbind` test).
+- **Epic A is landed through A.5** (commits `4c209d8` + `493e0be` + `e25d113` +
+  `e2df5c7` + `ad050ca`): `coerce-name` + `:test 'equal` everywhere, deterministic
+  `group-by` ordering (`e2df5c7`), and 0-based positional access in
+  `df-column`/`df-column-p` (`ad050ca`). `string-to-symbol` no longer exists —
+  fully removed from `src/`; no dead code remains.
+- **Epic C is landed** (aggregate re-enabled): `aggregate` and its 5 tests are
+  live — `C1` name-building (string-only), `C2` per-column `fun` resolution with
+  `:mean` default, `C3` SBCL `apply` workaround (`reduce`), `C4` NA-aware type
+  inference in `make-column`, `C5` test typo (`#'+`), `C6` clean `agg-token`
+  helper, `C7` `#+NIL` dropped. `#:aggregate` is no longer gated.
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
-  "exported but undefined" note is resolved. `#:aggregate` is still gated
-  behind `#+NIL` (Epic C, paused).
-- **CCL / ABCL are not green.** CCL is one `GROUP-BY` assertion away (a per-group
-  index list has the wrong length on CCL). ABCL fails struct construction
-  outright — `make-instance` has no primary methods, the ECL-era restriction the
+  "exported but undefined" note is resolved.
+- **ABCL is not green.** ABCL fails struct construction outright —
+  `make-instance` has no primary methods, the ECL-era restriction the
   `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
-  on ABCL. Neither blocks the green reference targets.
+  on ABCL. It is deferred.
 - No pending `.old` backups: the working tree is clean. Per the `.old`
   convention, a `NAME.old` file is a pending proposal — the user deletes it to
   approve (equivalent to a commit).
@@ -143,9 +148,8 @@ remain.
   `target`.
 - **`cbind` paren bug** — a missing/extra paren that aborted compilation;
   corrected by hand.
-- **`aggregate`** — the function was removed entirely; its tests are
-  `#+NIL`-disabled. (`#:aggregate` is still in the `:export` list — harmless but
-  inconsistent; tidy later.)
+- **`aggregate`** — re-enabled under Epic C (see *Current state*): the function
+  and its 5 tests are live on SBCL/ECL/CCL (152/152).
 - **FiveAM `is` calls** — all rewritten to the correct
   `(is (equal EXPECTED ACTUAL))` signature; paren balance fixed across all 9
   source files.
@@ -211,20 +215,20 @@ tests. All four are committed.
 
 ### Current state (high level)
 
-- **Epic A is landed through A.2** (commits `4c209d8` partial + `493e0be`
-  `mutate` + `e25d113` `group-by`). `coerce-name` (`column.lisp`) now
+- **Epic A is landed through A.5** (commits `4c209d8` partial + `493e0be`
+  `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
+  `ad050ca` positional access). `coerce-name` (`column.lisp`) now
   normalises a symbol-or-string to a **string** and is used in `make-column`,
   `df-column`, `make-data-frame`, `rename`, `df-without-columns`, `add-column`,
   **and `mutate`/`group-by`**. `df-names` returns a **list of strings**
   (decision **D-REPR**, enforced by the `df/names-is-a-list` test).
-- **The A.2 verbs migration is COMPLETE** (commits `493e0be`, `e25d113`):
-  `mutate` and `group-by` now use `coerce-name` + `:test 'equal`, and
-  `string-to-symbol` is fully removed from `src/` (no dead code remains). The
-  `cbind` paren bug is fixed too, so the suite is green on **SBCL and ECL
-  (134/134)**; CCL is one `GROUP-BY` test away and ABCL is broken at
-  construction. No blocker remains on the reference targets.
-- **`tv-length`/`tv-coerce` defined**; `#:aggregate` still gated behind
-  `#+NIL` (Epic C paused).
+- **Epic C is landed** — `aggregate` and its 5 tests are live: `aggregate` uses
+  string-only name-building (`format nil "~A-~A" …`), per-column `fun` resolution
+  (`resolve-agg-fun`, default `:mean` for absent columns), a clean `agg-token`
+  naming helper, and NA-aware type inference (`make-column` infers from
+  non-missing values). SBCL/ECL/CCL green at **152/152**; ABCL is broken at
+  construction (deferred).
+- **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)
 
@@ -237,10 +241,8 @@ tests. All four are committed.
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
   `string-to-symbol` function they used has since been fully removed from
   `src/`.
-- **`#:aggregate` is exported but gated `#+NIL`.** The body in `src/verbs.lisp`
-  is gated behind `#+NIL`, so `(aggregate …)` signals `undefined function` even
-  though `#:aggregate` is still `:export`ed and its 5 tests are `#+NIL`-
-  disabled. Re-enable under Epic C or drop it from `:export`.
+- **`#:aggregate` — RESOLVED (Epic C).** `aggregate` is re-enabled (no `#+NIL`)
+  and its 5 tests are live; `#:aggregate` remains `:export`ed and now works.
 - **`tests/run.lisp` header** — the stale "Roswell / `ros run`" mention is fixed
   in this proposal: the header now describes only the SBCL + `~/quicklisp`
   invocation. Resolved when this change is approved.
@@ -267,9 +269,9 @@ review used for this very document.)
   themselves (e.g. the six keyword-form corrections in
   `dataframe-tests.lisp`). Only touch the test file when explicitly asked
   (e.g. adding the `should-error` macro).
-- **Exclude known design items.** Line 161 (auto-names) and line 296 (aggregate
-  keyword form) in the test file are *not* typo fixes — they encode mixed
-  representations and are left for a design decision.
+- **Exclude known design items.** The auto-names test (`df/from-list-of-lists-
+  auto-names`) encodes mixed representations and is left for a design decision.
+  The `aggregate` keyword form was resolved under Epic C (string names).
 - **Multiple assertions per `test` are fine.** One `test` may contain several
   `(is …)` / `(should-error …)` calls.
 - **Style: explicit and pedantic.** Prefer clear, thorough code over terse or
@@ -337,12 +339,10 @@ review used for this very document.)
 - **Frame names are normalized to strings** via `coerce-name` (a symbol is
   coerced with `symbol-name`; a string passes through; anything else errors)
   at construction, and names are compared **case-sensitively** with `:test
-  'equal`. This is the **Epic A** model, now *partially* landed: `make-column`,
-  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, and
-  `add-column` use `coerce-name`, but `mutate`/`group-by`/`aggregate` still use
-  the old `string-to-symbol` + `:test #'eq` idiom and are the source of the
-  current errors (see *Current state*). When adding a name comparison, use
-  `coerce-name` + `:test 'equal`.
+  'equal`. This is the **Epic A** model, landed through A.5: `make-column`,
+  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, `add-column`,
+  `mutate`, `group-by` and `aggregate` all use `coerce-name` + `:test 'equal`.
+  When adding a name comparison, use `coerce-name` + `:test 'equal`.
 - **Whitespace is not significant (in code).** The Common Lisp reader discards
   all whitespace *between tokens* — spaces, tabs, and newlines all collapse to a
   single gap, so `(foo bar)` and `(foo  bar)` are the *same* form. Consequence
@@ -431,5 +431,5 @@ to recompile.
 - Change display → `src/print.lisp` (keep NA → `"NA"` and the
   `NAME (TYPE)` header convention).
 - Public surface → `src/package.lisp` (`:export`). Add new public names there
-  (and remove entries for deleted functions, e.g. `#:aggregate`).
+  (and remove entries for deleted functions).
 - Run/parse tests → `tests/run.lisp` + `tests/fiveam-progress.py`.

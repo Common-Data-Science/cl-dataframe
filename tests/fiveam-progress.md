@@ -33,20 +33,20 @@ python3 tests/fiveam-progress.py --ci /tmp/full.txt
   - `.` → passed assertion
   - `f` → failed assertion
   - `X` → errored assertion
-- **Output (always):** (example of a green run — current suite is 134/134)
+- **Output (always):** (example of a green run — current suite is 152/152)
   ```
-  passed assertions : 134
+  passed assertions : 152
   failed assertions : 0    errored assertions: 0
-  pass rate         : 134/134 (100%)
+  pass rate         : 152/152 (100%)
 
   ERRORED [X] tests:
   FAILED  [f] tests:
   ```
   A red run instead lists the failing tests, e.g.:
   ```
-  passed assertions : 133
+  passed assertions : 151
   failed assertions : 1    errored assertions: 0
-  pass rate         : 133/134 (99%)
+  pass rate         : 151/152 (99%)
 
   ERRORED [X] tests:
   FAILED  [f] tests:

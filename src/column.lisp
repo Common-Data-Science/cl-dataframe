@@ -102,14 +102,20 @@ NA-MASK. No-arg make-instance plus setf on slot-value, as above."
 
 (defun make-column (name data &key (type nil type-p) (na-mark *na*))
   "Build a COLUMN named NAME from a sequence DATA. When TYPE is not given
-the element type is inferred from DATA. Entries equal to NA-MARK, or NIL in a
-non-:object column, become NA positions. NAME is normalised to a string."
+the element type is inferred from the non-missing values of DATA. Entries
+equal to NA-MARK, or NIL in a non-:object column, become NA positions. NAME
+is normalised to a string."
   (let ((name (coerce-name name))
         (spec (if type-p
                   (if (type-specp type)
                       type
                       (error "Unknown type specification: ~A" type))
-                  (infer-type data))))
+                  ;; Infer from the non-missing values only: NA entries are
+                  ;; markers, not data, and must not widen the inferred type.
+                  (infer-type
+                   (remove-if #'(lambda (x)
+                                  (or (null x) (eql x na-mark)))
+                              (if (vectorp data) (coerce data 'list) data))))))
     (let* ((n (length data))
            (etype (type-element-type spec))
            (vec (make-array n :element-type etype

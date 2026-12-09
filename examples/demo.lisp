@@ -40,10 +40,9 @@
 
     ;; Group the frame by its :group column and, for each group, report the
     ;; member count and the mean of :age and the derived :bmi column. group-by
-    ;; is the working half of the group-by/aggregate story: it partitions the
-    ;; rows by key; per-group summaries are computed here with the exported
-    ;; column primitives (the aggregate verb itself is still gated behind
-    ;; +NIL until Epic C lands).
+    ;; partitions the rows by key; per-group summaries are computed here with
+    ;; the exported column primitives (the aggregate verb is available — see
+    ;; the commented example below).
     (format t "~&-- group-by :group (rows, mean age, mean BMI) --~%")
     (let* ((g (group-by with-bmi :group))
            ;; Sort groups by key for a stable, readable tour.
@@ -69,7 +68,7 @@
     ;; (format t "~&-- aggregate mean age & height by group --~%")
     ;; (print-data-frame (aggregate with-bmi :group
     ;;                              :fun (let ((h (make-hash-table :test 'equal)))
-    ;;                                     (setf (gethash :age h) :mean)
-    ;;                                     (setf (gethash :height h) :mean)
+    ;;                                     (setf (gethash "AGE" h) :mean)
+    ;;                                     (setf (gethash "HEIGHT" h) :mean)
     ;;                                     h)))
     with-bmi))
