@@ -331,6 +331,23 @@ as-is."
     (is (equal  '(10.0d0 20.0d0 30.0d0 40.0d0 50.0d0)
 		(coerce (col-data (df-column df :height)) 'list)))))
 
+(test df/positional-column-access
+  (let ((df (iris-frame)))
+    ;; 0-based integer index returns the same columns as the names.
+    (is (equal  "NAME" (col-name (df-column df 0))))
+    (is (equal  "HEIGHT" (col-name (df-column df 2))))
+    ;; df-column-p: valid index returns the column; out-of-range and negative
+    ;; indices return NIL.
+    (is (not (null (df-column-p df 1))))
+    (is (null (df-column-p df 3)))
+    (is (null (df-column-p df -1)))
+    ;; df-column errors on a negative or out-of-range index.
+    (signals column-index-out-of-range (df-column df 3))
+    (signals column-index-out-of-range (df-column df -1))
+    ;; Inheritance: verbs built on df-column accept integer indices.
+    (is (equal  '("NAME" "HEIGHT")
+               (df-names (select df 0 2))))))
+
 (test df/column-mismatch-errors
   (should-error
    (make-data-frame

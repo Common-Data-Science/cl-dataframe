@@ -40,6 +40,15 @@
              (ucc-column c)
              (df-names (ucc-frame c))))))
 
+(define-condition column-index-out-of-range (error)
+  ((index :initarg :index :reader cior-index)
+   (frame :initarg :frame :reader cior-frame))
+  (:report
+   (lambda (c s)
+     (format s "Column index ~A is out of range; frame has ~A columns."
+             (cior-index c)
+             (length (df-columns (cior-frame c)))))))
+
 ;;; --------------------------------------------------------------------------
 ;;; Construction
 ;;;
@@ -97,19 +106,27 @@ used. Errors if columns disagree in length."
   (df-names df))
 
 (defun df-column-p (df name)
-  "Return the column of DF named NAME (a symbol or string), or NIL if absent.
-Names are compared case-sensitively."
-  (let* ((nm (coerce-name name))
-         (idx (position nm (df-names df) :test 'equal)))
-    (when idx
-      (nth idx (df-columns df)))))
+  "Return the column of DF at NAME (a symbol, string, or 0-based integer
+index), or NIL if absent. Names are compared case-sensitively."
+  (cond ((integerp name)
+         (and (>= name 0)
+              (nth name (df-columns df))))
+        (t
+         (let* ((nm (coerce-name name))
+                (idx (position nm (df-names df) :test 'equal)))
+           (when idx
+             (nth idx (df-columns df)))))))
 
 (defun df-column (df name)
-  "Return the column of DF named NAME. Errors (UNKNOWN-COLUMN) if absent."
+  "Return the column of DF at NAME (a symbol, string, or 0-based integer
+index). Errors (UNKNOWN-COLUMN) if absent by name; (COLUMN-INDEX-OUT-OF-RANGE)
+if the index is negative or out of range."
   (let ((col (df-column-p df name)))
     (if col
         col
-        (error 'unknown-column :column name :frame df))))
+        (if (integerp name)
+            (error 'column-index-out-of-range :index name :frame df)
+            (error 'unknown-column :column name :frame df)))))
 
 (defun df-row-count (df)
   "Return the number of rows in DF, or 0 for an empty frame."

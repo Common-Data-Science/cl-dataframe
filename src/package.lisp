@@ -33,6 +33,7 @@
    #:grouping-keys #:grouping-df #:grouping-groups
    #:as-list-of-lists #:from-list-of-lists
    #:column-length-mismatch #:unknown-column
+   #:column-index-out-of-range
 
    ;; Printing (src/print.lisp)
    #:print-data-frame))
