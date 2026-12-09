@@ -214,22 +214,45 @@ may be:
 ;;; Stacking and joining
 ;;;
 
+(defun rbind-target-columns (tgt names)
+  "Return the columns of an rbind TARGET (a data frame or a list of
+columns/sequences) aligned with NAMES, or signal a clear error when the
+target's shape or names disagree with the frame being stacked onto. A data
+frame target must have exactly the names in NAMES, in the same order; a
+list target must have exactly the length of NAMES (elements may be columns
+or sequences; sequences are named by position)."
+  (cond
+    ((typep tgt 'data-frame)
+     (let ((tnames (df-names tgt)))
+       (unless (equal tnames names)
+         (error "rbind: target frame columns ~{~A~^, ~} do not match ~{~A~^, ~}"
+                tnames names))
+       (df-columns tgt)))
+    ((listp tgt)
+     (unless (= (length tgt) (length names))
+       (error "rbind: target list has ~A column~:P; the frame has ~A (~{~A~^, ~})"
+              (length tgt) (length names) names))
+     (mapcar #'(lambda (col i)
+                 (if (typep col 'column)
+                     col
+                     (make-column (nth i names) col)))
+             tgt (iota (length tgt))))
+    (t
+     (error "rbind: target must be a data frame or a list of columns, got ~A"
+            tgt))))
+
 (defun rbind (df &rest more)
   "Stack more frames below DF row-wise. Each element of MORE is a data frame
-(or a list of columns) with the same columns as DF, in the same order."
+(or a list of columns) with the same columns as DF, in the same order; a
+target whose shape or names disagree with DF signals a clear error. Returns
+a new frame."
   (let ((names (df-names df)))
-    ;; Normalise each target to a list of columns aligned with DF's names.
+    ;; Normalise each target to a list of columns aligned with DF's names,
+    ;; validating shape and names up front (rbind-target-columns), so a
+    ;; mismatch errors clearly instead of failing cryptically deep inside
+    ;; concatenate-columns.
     (let ((targets
-           (mapcar #'(lambda (tgt)
-                       (etypecase tgt
-                         (data-frame (df-columns tgt))
-                         (list
-                          (mapcar #'(lambda (col i)
-                                      (if (typep col 'column)
-                                          col
-                                          (make-column (nth i names) col)))
-                                  t
-                                  (iota (length tgt))))))
+           (mapcar #'(lambda (tgt) (rbind-target-columns tgt names))
                    more)))
       (make-data-frame
        (mapcar #'(lambda (idx)

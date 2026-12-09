@@ -677,3 +677,30 @@ as-is."
     (col-set! obj 0 *na*)
     (is (equal t (col-null-p obj 0)))
     (is (equal nil (aref (col-data obj) 0)))))
+
+(test rbind/rejects-mismatched-targets-clearly
+  ;; Regression: rbind used to fail cryptically ("Value of T in T is T,
+  ;; not a LIST") or silently stack misaligned columns when a target
+  ;; disagreed with the frame. Each mismatch must now signal a clear error
+  ;; whose message names rbind and the offending shape: a wrong column
+  ;; count, mismatched frame names, or a target that is neither a frame nor
+  ;; a list. A well-formed list target must still stack correctly.
+  (let ((df1 (from-list-of-lists (list '(1 2)) '(:a)))
+        (df3 (from-list-of-lists (list '(1 2)) '(:z))))
+    (flet ((rbind-message (thunk)
+             (princ-to-string
+              (handler-case (funcall thunk) (error (c) c)))))
+      (let ((m1 (rbind-message #'(lambda () (rbind df1 (list '(1 2) '(3 4)))))))
+        (is (equal t (not (null (search "rbind" m1)))))
+        (is (equal t (not (null (search "target list has 2" m1))))))
+      (let ((m2 (rbind-message #'(lambda () (rbind df1 df3)))))
+        (is (equal t (not (null (search "rbind" m2)))))
+        (is (equal t (not (null (search "do not match" m2))))))
+      (let ((m3 (rbind-message #'(lambda () (rbind df1 42)))))
+        (is (equal t (not (null (search "rbind" m3)))))
+        (is (equal t (not (null (search "data frame or a list" m3)))))))
+    ;; The happy path still works: a well-formed list target stacks.
+    (let ((out (rbind df1 (list '(3 4)))))
+      (is (equal 4 (df-row-count out)))
+      (is (equal '(1 2 3 4)
+                 (coerce (col-data (df-column out "A")) 'list))))))
