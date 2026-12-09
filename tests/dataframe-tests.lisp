@@ -644,3 +644,36 @@ as-is."
         (is (equal t
                    (or (char= (char out (1+ gt)) #\Newline)
                        (= (1+ gt) (length out)))))))))
+
+(test col/set-nil-is-a-value-in-object-columns
+  ;; Regression: col-set! used to mark NIL as NA in EVERY column type,
+  ;; contradicting the model enforced by make-column, where NIL is a
+  ;; legitimate value in an :object column. NIL stored into an :object
+  ;; column must stay a value: no NA mask is created and col-null-p stays
+  ;; NIL. The *na* marker, by contrast, sets NA in every column type
+  ;; (matching make-column, where an na-mark entry is NA regardless of
+  ;; type).
+  (let ((col (make-column "s" (list "a" "b" "c") :type :object)))
+    (col-set! col 1 nil)
+    (is (equal nil (cl-dataframe::col-na-mask col)))
+    (is (equal nil (col-null-p col 1)))
+    (is (equal nil (col-ref col 1)))
+    ;; NIL round-trips: the stored value is still NIL, not a mask bit.
+    (is (equal nil (aref (col-data col) 1)))
+    ;; The *na* marker sets NA even in an :object column.
+    (col-set! col 2 *na*)
+    (is (equal t (col-null-p col 2)))))
+
+(test col/set-na-clears-the-data-slot
+  ;; Regression: col-set! used to leave the previous value in the data
+  ;; vector when marking a position NA, so col-data (exported) could leak
+  ;; a stale value. Setting NA must reset the slot to the type's filler
+  ;; (0 for a numeric column, NIL for an :object column).
+  (let ((num (make-column "x" (list 1 2 3))))
+    (col-set! num 1 nil)
+    (is (equal t (col-null-p num 1)))
+    (is (equal 0 (aref (col-data num) 1))))
+  (let ((obj (make-column "s" (list "a" "b") :type :object)))
+    (col-set! obj 0 *na*)
+    (is (equal t (col-null-p obj 0)))
+    (is (equal nil (aref (col-data obj) 0)))))

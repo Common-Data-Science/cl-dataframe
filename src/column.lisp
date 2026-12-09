@@ -154,20 +154,29 @@ is normalised to a string."
       (aref (col-data col) i)))
 
 (defun col-set! (col i val)
-  "Set the I-th value of COL to VAL, coercing it to the column's type. A
-NIL value (or NA-MARK) sets that position to NA for a non-:object column."
-  (if (or (null val)
-          (and (not (eq (col-type col) :object))
-               (eql val *na*)))
-      (let ((mask (or (col-na-mask col)
-                      (setf (col-na-mask col)
-                            (make-array (col-length col)
+  "Set the I-th value of COL to VAL, coercing it to the column's type. A NIL
+value is an NA in a non-:object column (matching make-column, where NIL is
+ruled out by the type), while in an :object column NIL is a legitimate value
+and is stored as-is. The NA marker *na* sets the position to NA in every
+column type (again matching make-column). When a position is set to NA, the
+underlying data slot is reset to the type's legal filler value, so col-data
+cannot leak a stale value."
+  (let* ((etype (type-element-type (col-type col)))
+         (na-p (or (eql val *na*)
+                   (and (null val)
+                        (not (eq (col-type col) :object))))))
+    (if na-p
+        (let ((mask (or (col-na-mask col)
+                        (setf (col-na-mask col)
+                              (make-array (col-length col)
                                         :element-type '(unsigned-byte 8)
                                         :initial-element 0)))))
-        (setf (aref mask i) 1)
-        nil)
-      (setf (aref (col-data col) i)
-            (coerce-value val (type-element-type (col-type col))))))
+          (setf (aref mask i) 1
+                (aref (col-data col) i)
+                (%column-initial-element etype))
+          nil)
+        (setf (aref (col-data col) i)
+              (coerce-value val etype)))))
 
 (defsetf col-ref (col i) (val)
   "Set the I-th value of COL to VAL. See COL-SET!."
