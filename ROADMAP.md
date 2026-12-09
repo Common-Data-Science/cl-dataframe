@@ -5,24 +5,24 @@ the user. A "recommendation" is *only* a suggestion to anchor the discussion, no
 an assumption. This file tracks the *design* of future work; the *current build
 state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-**Current base (high level, as of the A.2 migration landing):**
+**Current base (high level, as of the A.5 landing):**
 
-- **Epic A is landed through A.2** (committed: `4c209d8` partial + `493e0be`
-  `mutate` + `e25d113` `group-by`). `coerce-name` normalises a symbol-or-string
-  to a **string** (Q1/Q4 resolved: `coerce-name`, `symbol-name` coercion) and is
+- **Epic A is landed through A.5** (committed: `4c209d8` partial + `493e0be`
+  `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
+  `ad050ca` positional access). `coerce-name` normalises a symbol-or-string to
+  a **string** (Q1/Q4 resolved: `coerce-name`, `symbol-name` coercion) and is
   used in `make-column`, `df-column`, `make-data-frame`, `rename`,
-  `df-without-columns`, `add-column`, **and now `mutate` and `group-by`**.
-  `df-names` returns a **list of strings** (D-REPR decided and enforced by the
+  `df-without-columns`, `add-column`, `mutate` and `group-by`. `df-names`
+  returns a **list of strings** (D-REPR decided and enforced by the
   `df/names-is-a-list` test).
-- **The A.2 verbs migration is COMPLETE** — `mutate` and `group-by` now use
-  `coerce-name` + `:test 'equal`; `string-to-symbol` is fully removed from
-  `src/` (no dead code remains). The `cbind` paren bug is
-  also fixed, so the suite is green on SBCL and ECL (134/134); no blocker
-  remains on the reference targets. See A.2 below.
-- **Test status:** SBCL and ECL **134/134, 0 FAILED, 0 ERRORED** — green. CCL
-  is **133/134** (one `GROUP-BY` failure: a 2-member group's index list has the
-  wrong length). ABCL is **38/84** — broken at construction (`make-instance`
-  has no primary methods). The earlier `CBIND` / `MUTATE/REPLACE` /
+- **A.1–A.5 are COMPLETE** — `string-to-symbol` is fully removed from `src/`,
+  `cbind`'s paren bug is fixed, `group-by` ordering is deterministic across
+  implementations, and core accessors accept a 0-based integer index
+  (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
+  condition). See A.1–A.5 below.
+- **Test status:** SBCL, ECL and CCL **142/142, 0 FAILED, 0 ERRORED** — green.
+  ABCL is **38/84** — broken at construction (`make-instance` has no primary
+  methods); deferred. The earlier `CBIND` / `MUTATE/REPLACE` /
   `MUTATE/ADD-AND-REPLACE` errors are all resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
   "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
@@ -64,7 +64,7 @@ strings**, the API is **lenient** (a symbol is coerced, not an error),
 comparisons are **case-sensitive**, and columns are reachable **by name or by
 position**.
 
-### A.1 — Name normalisation  ✅ LARGELY DONE
+### A.1 — Name normalisation  ✅ DONE (Q2/Q3 remain open recommendations)
 - **Q1. Coercion of a symbol to a string.** RESOLVED → `coerce-name` uses
   `symbol-name` (option (a)); a keyword coerces to its upcase name
   (`:group` → `"GROUP"`).
@@ -90,7 +90,7 @@ position**.
   (column.lisp:52) with what? `coerce-name`? `as-name`?
   - *Recommendation: `coerce-name`.*
 
-### A.2 — Comparison sites (partly done; this is the active work)
+### A.2 — Comparison sites  ✅ DONE
 Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
 `:test 'equal` to the dedup. Status (verified this session):
 - **DONE (committed):** `df-column-p` / `df-column` (dataframe.lisp ~97-98),
@@ -104,44 +104,39 @@ Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
   - `verbs.lisp:397` — `aggregate` key-name normalisation (paused; revisit under
     Epic C, where name-building simplifies to `format nil "~A-~A"`).
 
-### A.3 — Numeric (positional) column access
-- **Q5. Scope of number access this release.** Add an integer index to the core
-  accessors `df-column` / `df-column-p` (dataframe.lisp:95,104) so `select`
-  (verbs.lisp, via `df-column`), `group-by`, `add-column` inherit it — and only
-  those? Or also `drop-columns`, `rename`, `as-list-of-lists`, `from-list-of-lists`?
-- **Q6. Index base.** 0-based (Lisp/C) or 1-based (R)?
-  - *Recommendation: 0-based, matching the existing integer `col-ref` /
-    `row df i` / `slice` semantics.*
-- **Q7. Error semantics.** Out-of-range index vs. unknown name: reuse
-  `unknown-column` (dataframe.lisp:68) for both, or add a distinct
-  `column-index-out-of-range`?
-- **Q8. Is number access a separate epic?** It is bundled with "strings" here,
-  but it is arguably an independent concern. Split it out?
-  - *Recommendation: keep it in Epic A only for the core `df-column` accessors;
-    wider verb coverage can be a follow-on.*
+### A.3 — Numeric (positional) column access  ✅ DONE
+- **Q5. Scope of number access this release.** RESOLVED → core accessors only:
+  an integer index is accepted by `df-column` / `df-column-p` (dataframe.lisp),
+  so `select`, `group-by`, `add-column`, `row` and `as-list-of-lists` inherit it
+  through `df-column`. `drop-columns` / `rename-columns` / `from-list-of-lists`
+  are unchanged (wider verb coverage is a possible follow-on).
+- **Q6. Index base.** RESOLVED → **0-based** (matching `col-ref` / `row df i` /
+  `slice` semantics).
+- **Q7. Error semantics.** RESOLVED → distinct `column-index-out-of-range`
+  condition (new, exported; mirrors `unknown-column`). `df-column-p` returns
+  `NIL` for a negative or out-of-range index; `df-column` signals
+  `column-index-out-of-range`.
+- **Q8. Is number access a separate epic?** RESOLVED → kept in Epic A for the
+  core `df-column` accessors; wider verb coverage can be a follow-on.
+- *Implementation: `ad050ca` (committed). New `df/positional-column-access`
+  test (8 assertions); suite green on SBCL/ECL/CCL (142/142).*
 
-### A.4 — Printing
-- `print.lisp:47,49,50,81` use `symbol-name` on names. With string names this
-  becomes a no-op pass-through.
-- **Q9. Header format.** Keep `"NAME (TYPE)"`? Any change when names are
-  strings (e.g. no upcasing of the displayed header)?
-  - *Recommendation: no change beyond dropping `symbol-name`.*
+### A.4 — Printing  ✅ DONE (no code change needed)
+- The `symbol-name` calls the A.4 note referenced are already gone: `print.lisp`
+  uses `(col-name col)` directly (a string) in the header and `print-object`.
+- **Q9. Header format.** Open (recommendation: keep `"NAME (TYPE)"`, no
+  upcasing). The current code already matches the recommendation — no change
+  required.
 
-### A.5 — Test churn (the cost centre)
-- `tests/dataframe-tests.lisp` compares `df-names` against **symbol** lists in
-  ~15 places: lines 30, 312, 361, 365, 370, 375, 379, 397, 471, and the
-  `find :label (df-names out)` at 397/471. These must move to string forms
-  (and `find` must gain `:test 'equal`).
-- **Q10. Fixture name casing.** `iris-frame` (tests/dataframe-tests.lisp:25)
-  uses keyword names `(:name :group :height)`. Two sub-options:
-  - (a) **Keep keywords** → `df-names` returns upcase strings
-    (`"NAME" "GROUP" "HEIGHT"`); update the ~15 comparisons to upcase strings,
-    but every `:height`/`:group`/`:name` **lookup** keeps working via coercion.
-  - (b) **Switch the fixture to lowercase strings** (`"name" "group" "height"`)
-    → natural/R-like, but every keyword **lookup** in the tests must also become
-    lowercase strings (larger churn).
-  - *Recommendation: (a) — smallest churn, keeps keyword lookups working; the
-    only "ugliness" is upcase strings in `df-names` expectations.*
+### A.5 — Test churn  ✅ DONE
+- All `df-names` comparisons in `tests/dataframe-tests.lisp` now compare against
+  **string** lists (`'("NAME" "GROUP" "HEIGHT")` etc.) and `find` uses
+  `:test 'equal`. The only remaining symbol-list expectation is in the
+  `#+NIL`-gated aggregate tests (Epic C territory, not Epic A).
+- **Q10. Fixture name casing.** Open (recommendation: (a) keep the keyword
+  fixture). The current state already matches the recommendation — the
+  `iris-frame` fixture uses `(:name :group :height)` and the expectations use
+  upcase strings.
 
 ---
 
@@ -212,8 +207,9 @@ was reverted to keep the build green. Design notes preserved from that attempt
 
 ## Cross-cutting / meta
 
-- **M1. Release scope.** Is "columns by string **or** number" one release, or
-  should positional (number) access be split into its own epic (see Q8)?
+- **M1. Release scope.** RESOLVED (via Q8): "columns by string **or** number"
+  ships as one release; positional access is kept in Epic A for the core
+  `df-column` accessors. Wider verb coverage can be a follow-on.
 - **M2. Backward-compat policy.** Break existing symbol callers, or coerce
   them (lenient)? (Drives Q3 and the test churn in A.5.)
 - **M3. Documentation.** When names become strings, update `AGENTS.md`
@@ -234,4 +230,5 @@ was reverted to keep the build green. Design notes preserved from that attempt
    gated tests.
 3. **Epic B** (row labels) — later, separate release(s).
 
-**Awaiting decisions on Q1–Q10, B1–B5, C1–C7, M1–M4 before implementing.**
+**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, C1–C7, M2, M3 before
+implementing.** (Q1, Q4–Q8, M1 and M4 are resolved; see A.1–A.5 above.)
