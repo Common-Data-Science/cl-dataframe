@@ -28,7 +28,8 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
   `#+NIL` (Epic C, paused).
 - **No `aggregate`-rewrite work is in flight** (the earlier in-progress rewrite
-  was reverted); only the partial Epic A landing and doc `.old` backups exist.
+  was reverted); only the partial Epic A landing exists. No `.old` backups are
+  pending.
 
 ---
 
@@ -220,9 +221,9 @@ was reverted to keep the build green. Design notes preserved from that attempt
   call sites accordingly.
 - **M4. `.old` review convention.** Per `AGENTS.md`, changes are proposed by
   writing `NAME.lisp.old` and leaving it for the user to delete on approval.
-  The `verbs.lisp.old` / `dataframe-tests.lisp.old` from the reverted
-  `aggregate` attempt still exist; decide whether they are superseded by the
-  Epic A / C proposals or removed.
+  RESOLVED — the `verbs.lisp.old` / `dataframe-tests.lisp.old` from the
+  reverted `aggregate` attempt no longer exist (verified); no `.old` backups
+  are pending.
 
 ---
 
