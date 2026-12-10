@@ -48,6 +48,20 @@ These are settled choices. Each is backed by a test so a future change is
 caught rather than allowed to drift. *Do not* reopen these without an explicit
 user request; they are requirements, not open questions.
 
+- **D-SCOPE — the data frame describes data; it does not compute on it.** The
+data frame is a *description* of data, not a computation engine. Numeric
+conversion/extraction is **Epic E** (below): converting data frames into
+numerical arrays, with the placement decision (in this package vs a separate
+Lisp package) still open.
+- **D-NAMING — strings only; symbols are out.** Column/frame names are
+**strings**; the lenient symbol coercion (`coerce-name` accepting symbols) is
+a pre-1.0 crutch and should be converted away ("convert hard"). No backwards
+compatibility is required until **1.0.0** (we are at **0.1.0**), so breaking
+changes are allowed now. This resolves **Q3** (lenient coercion is a migration
+crutch, not permanent), **M2** (break, don't coerce — the 1.0.0 line is the
+compat boundary), and unblocks **M6** (the `row` → `df-row` rename is now
+clear to do).
+
 - **D-REPR — `df-names` returns a LIST.** `df-names` (src/dataframe.lisp:16)
   returns the `names` slot, which `make-data-frame` fills with
   `(mapcar #'coerce-name …)` — a **list of strings**, NOT a vector. A vector
@@ -91,10 +105,9 @@ position**.
   up-cased names)?
   - *Recommendation: accept the divergence (true case-sensitivity, R-like);
     document it.*
-- **Q3. Is lenient coercion permanent or a migration crutch?** Should the public
-  API keep accepting symbols forever, or should symbol acceptance be dropped in
-  a later release once callers migrate to strings?
-  - *Recommendation: keep it as a permanent lenient convenience.*
+- **Q3. Is lenient coercion permanent or a migration crutch?** RESOLVED → a
+  migration crutch: symbols are being converted away (D-NAMING); no backwards
+  compatibility is required until 1.0.0.
 - **Q4. Name of the new normalizer.** Replace `string-to-symbol`
   (column.lisp:52) with what? `coerce-name`? `as-name`?
   - *Recommendation: `coerce-name`.*
@@ -211,6 +224,24 @@ top of the Epic A model, where name-building simplifies to
 
 ---
 
+## Epic E — data frame → numerical arrays  **(OPEN — placement undecided)**
+
+Per **D-SCOPE**: the data frame describes data; extracting it into numerical
+arrays for computing is Epic E. The open decision is **where the conversion
+lives**: in `cl-dataframe` itself, or in a separate Lisp package that depends
+on it (keeping the core lean and the numeric dependencies optional). Related
+open questions when picked up:
+- **E1. Placement.** In-package (extra system/component in this asd) vs a
+  separate Quicklisp-visible package depending on `cl-dataframe`?
+- **E2. Array shapes.** One array per column (the `(vector . na-mask)` export
+  already exists — M5), a 2-D array, or both?
+- **E3. NA policy in arrays.** Fillers (lossy), a parallel mask, or error on
+  NA-containing columns?
+- **E4. Dependency policy.** If separate: does it depend on FiveAM/tests, or
+  ship minimal?
+
+---
+
 ## Epic D — ABCL support  **(DEFERRED — future epic)**
 
 DECIDED: ABCL support is named **Epic D**. Current state: the suite is
@@ -240,8 +271,8 @@ Open questions when it is picked up:
 - **M1. Release scope.** RESOLVED (via Q8): "columns by string **or** number"
   ships as one release; positional access is kept in Epic A for the core
   `df-column` accessors. Wider verb coverage can be a follow-on.
-- **M2. Backward-compat policy.** Break existing symbol callers, or coerce
-  them (lenient)? (Drives Q3 and the test churn in A.5.)
+- **M2. Backward-compat policy.** RESOLVED → break, don't coerce: no backwards
+  compatibility is required until 1.0.0 (we are at 0.1.0). See D-NAMING.
 - **M3. Documentation.** When names become strings, update `AGENTS.md`
   ("Frame names are normalized to symbols …") and `README.md`/`examples/demo.lisp`
   call sites accordingly.
@@ -264,12 +295,12 @@ Open questions when it is picked up:
   mask plus column identity already record *where* and *which*, and sentinels
   cannot live in typed numeric vectors). Demo: `df-na-demo` in
   `examples/demo.lisp`.
-- **M6. Name of the exported `row` function.** OPEN. `cdf:row` is a very
-generic exported name (collision-prone for consumers); `df-row` would be
-safer but is an API break — gated on M2 (backward-compat policy). The
-hardening bundle documented the NA hazard on `col-data`, the `agg-token`
-invariant, and the `filter` function-path cost in docstrings (no behaviour
-change); the `row` rename is the one item deliberately NOT done, pending M2.
+- **M6. Name of the exported `row` function.** OPEN → unblocked by D-NAMING
+  (no compat required before 1.0.0): the `row` → `df-row` rename is now
+clear to execute. The hardening bundle documented the NA hazard on
+  `col-data`, the `agg-token` invariant, and the `filter` function-path cost
+  in docstrings (no behaviour change); the `row` rename is the remaining
+  item, pending execution.
 
 ---
 
@@ -282,6 +313,6 @@ change); the `row` rename is the one item deliberately NOT done, pending M2.
    the name/label work. ⏸ DEFERRED (named).
 4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, D1–D3, M2, M3, M6 before
-implementing.** (Q1, Q4–Q8, C1–C7, M1, M4 and M5 are resolved; see A.1–A.5
-and Epic C above.)
+**Awaiting decisions on Q2, Q9, Q10, B1–B5, D1–D3, E1–E4, M3, M6 execution
+before implementing.** (Q1, Q3, Q4–Q8, C1–C7, M1, M2, M4 and M5 are resolved;
+see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)
