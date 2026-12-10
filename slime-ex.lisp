@@ -1,6 +1,16 @@
 
 
 
+;; AI junior programming: start by running ollama launch pi
+
+;; to do data science, with slime, start the right compiler using: 
+;;     C-u M-x slime   ccl/sbcl/abcl ....
+
+
+
+
+
+
 ;; file for manually working in SLIME to program
 
 (ql:quickload :cl-dataframe)

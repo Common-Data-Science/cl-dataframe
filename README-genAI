@@ -1,6 +1,0 @@
-start by running ollama launch pi
-
-
-C-u M-x slime   ccl/sbcl/abcl ....
-
-
