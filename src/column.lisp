@@ -43,31 +43,38 @@ type already rules out NIL.")
 (defun col-name (c)  (slot-value c 'name))
 (defun (setf col-name) (v c) (setf (slot-value c 'name) v))
 (defun col-type (c)  (slot-value c 'type))
-(defun col-data (c)  (slot-value c 'data))
+(defun col-data (c)
+  "Return the raw data vector of COL. WARNING: this bypasses the NA mask —
+positions marked NA still hold the type's filler (or a stale value after
+col-set!), so reading col-data directly can observe values that are not
+the column's logical contents. When NAs may be present, go through
+col-ref / col-null-p instead; the only NA-free use is col-data on a
+column whose NA mask is NIL."
+  (slot-value c 'data))
 (defun col-na-mask (c) (slot-value c 'na-mask))
 (defun (setf col-na-mask) (v c) (setf (slot-value c 'na-mask) v))
 
 ;;; --------------------------------------------------------------------------
 ;;; Name normalisation
 ;;;
-;;; Public verbs accept a column name as either a symbol or a string. The one
-;;; place that reduces either to the canonical name used internally is
-;;; COERCE-NAME: a string is used as-is and a symbol is coerced via
-;;; SYMBOL-NAME. It is idempotent (a string is returned unchanged) so it may be
-;;; called unconditionally. Names are compared CASE-SENSITIVELY (:test 'equal),
-;;; so a keyword coerces to its upcase name (":group" -> "GROUP"), distinct
-;;; from the lowercase string "group".
+;;; Public verbs accept a column name as a STRING only. Per D-NAMING
+;;; (ROADMAP), the pre-1.0 lenient symbol coercion has been removed: no
+;;; backwards compatibility is required until 1.0.0. COERCE-NAME is the one
+;;; place that reduces a name to the canonical form used internally: a string
+;;; is used as-is (idempotent, so it may be called unconditionally); anything
+;;; else — symbol, keyword, number — is an error. Names are compared
+;;; CASE-SENSITIVELY (:test 'equal).
 
 (defun coerce-name (name)
-  "Normalise a column/frame NAME to a string: a symbol is coerced via
-SYMBOL-NAME, a string is returned unchanged. This is the single point where a
-symbol may reach the name model, so it is the only coercion site in the
-library. Names are compared case-sensitively (:test 'equal)."
-  (if (symbolp name)
-      (symbol-name name)
-      (if (stringp name)
-          name
-          (error "Invalid column name: ~A" name))))
+  "Normalise a column/frame NAME to a string: a string is returned unchanged
+(idempotent); anything else errors. Per D-NAMING the API is strings-only —
+symbols are no longer coerced (a pre-1.0.0 breaking change; no backwards
+compatibility is required until 1.0.0). Names are compared case-sensitively
+(:test 'equal)."
+  (if (stringp name)
+      name
+      (error "Invalid column name ~S: names are strings (D-NAMING)"
+             name)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Construction
@@ -100,43 +107,76 @@ NA-MASK. No-arg make-instance plus setf on slot-value, as above."
           (slot-value col 'na-mask) na-mask)
     col))
 
-(defun make-column (name data &key (type nil type-p) (na-mark *na*))
+(defun %mask-na-p (mask i)
+  "Return true when position I of the NA-MASK sequence MASK marks an NA: a
+non-zero number (the internal byte-vector convention) or a non-nil value
+(a boolean list/vector)."
+  (let ((v (aref mask i)))
+    (if (numberp v) (plusp v) v)))
+
+(defun make-column (name data &key (type nil type-p) (na-mark *na*) na-mask)
   "Build a COLUMN named NAME from a sequence DATA. When TYPE is not given
 the element type is inferred from the non-missing values of DATA. Entries
-equal to NA-MARK, or NIL in a non-:object column, become NA positions. NAME
-is normalised to a string."
-  (let ((name (coerce-name name))
-        (spec (if type-p
-                  (if (type-specp type)
-                      type
-                      (error "Unknown type specification: ~A" type))
-                  ;; Infer from the non-missing values only: NA entries are
-                  ;; markers, not data, and must not widen the inferred type.
-                  (infer-type
-                   (remove-if #'(lambda (x)
-                                  (or (null x) (eql x na-mark)))
-                              (if (vectorp data) (coerce data 'list) data))))))
-    (let* ((n (length data))
-           (etype (type-element-type spec))
-           (vec (make-array n :element-type etype
-                            :initial-element (%column-initial-element etype)))
-           (mask (make-array n :element-type '(unsigned-byte 8)
-                             :initial-element 0))
-           (src (coerce data 'vector)))
-      (dotimes (i n)
-        (let ((x (aref src i)))
-          (cond
-            ((eql x na-mark)
-             (setf (aref mask i) 1))
-            ((and (null x) (not (eq etype 't)))
-             ;; NIL is an NA in a non-object column.
-             (setf (aref mask i) 1))
-            (t
-             (setf (aref vec i)
-                   (coerce-value x etype))))))
-      ;; A column with no NAs does not need a mask at all.
-      (let ((any-na (find 1 mask)))
-        (%make-column name spec vec (if any-na mask nil))))))
+equal to NA-MARK, or NIL in a non-:object column, become NA positions.
+When NA-MASK is given — a sequence the same length as DATA, non-zero (or
+non-nil) at NA positions — it ALONE decides which positions are NA and the
+marker/NIL detection is skipped: this is the reconstruction path for the
+(VECTOR . NA-MASK) pairs AS-LIST-OF-LISTS returns, where the vector holds
+the type's filler at NA slots (a NIL there is a legal :object value, not
+an NA). A mask whose length disagrees with DATA is an error. NAME is
+normalised to a string."
+  (let* ((name (coerce-name name))
+         (n (length data))
+         (src (coerce data 'vector))
+         (mask-in (if na-mask (coerce na-mask 'vector) nil)))
+    (when (and mask-in (/= (length mask-in) n))
+      (error "NA mask has length ~A; data has length ~A"
+             (length mask-in) n))
+    (let* ((spec (if type-p
+                     (if (type-specp type)
+                         type
+                         (error "Unknown type specification: ~A" type))
+                     ;; Infer from the non-missing values only: NA entries
+                     ;; are markers, not data, and must not widen the
+                     ;; inferred type. With NA-MASK the masked positions
+                     ;; are the missing ones.
+                     (if mask-in
+                         (infer-type
+                          (let ((out nil))
+                            (dotimes (i n)
+                              (unless (%mask-na-p mask-in i)
+                                (push (aref src i) out)))
+                            (nreverse out)))
+                         (infer-type
+                          (remove-if #'(lambda (x)
+                                         (or (null x) (eql x na-mark)))
+                                     (if (vectorp data) (coerce data 'list) data)))))))
+      (let* ((etype (type-element-type spec))
+             (vec (make-array n :element-type etype
+                              :initial-element (%column-initial-element etype)))
+             (mask (make-array n :element-type '(unsigned-byte 8)
+                               :initial-element 0)))
+        (dotimes (i n)
+          (let ((x (aref src i)))
+            (cond
+              (mask-in
+               ;; NA-MASK decides: masked positions are NA, everything
+               ;; else is a present value (coerced to the element type).
+               (if (%mask-na-p mask-in i)
+                   (setf (aref mask i) 1)
+                   (setf (aref vec i)
+                         (coerce-value x etype))))
+              ((eql x na-mark)
+               (setf (aref mask i) 1))
+              ((and (null x) (not (eq etype 't)))
+               ;; NIL is an NA in a non-object column.
+               (setf (aref mask i) 1))
+              (t
+               (setf (aref vec i)
+                     (coerce-value x etype))))))
+        ;; A column with no NAs does not need a mask at all.
+        (let ((any-na (find 1 mask)))
+          (%make-column name spec vec (if any-na mask nil)))))))
 
 (defun col-length (col)
   "Return the number of rows in COL."

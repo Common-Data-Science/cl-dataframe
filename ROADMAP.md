@@ -24,18 +24,20 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **175/175, 0 FAILED, 0 ERRORED** — green.
-  Since the 152/152 baseline: `1b07c9d` (error-report + print-object fixes),
-  `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3` (`rbind` target
-  validation), each with a regression test. ABCL is **38/84** — broken at
-  construction (`make-instance` has no primary methods); deferred. The earlier
+- **Test status:** SBCL, ECL and CCL **197/197, 0 FAILED, 0 ERRORED** — green.
+  Since the 152/152 baseline: `17de4d0` (error-report + print-object fixes),
+  `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
+  validation), `2298f71` (lossless NA export + `:na-mask` reconstruction — see
+  M5), each with a regression test. ABCL is **38/84** — broken at
+  construction (`make-instance` has no primary methods); deferred as
+  **Epic D** (see below). The earlier
   `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
   resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
-  "exported-but-undefined" note is resolved. `#:aggregate` remains gated behind
-  `#+NIL` (Epic C, paused).
-- **No `aggregate`-rewrite work is in flight** (the earlier in-progress rewrite
-  was reverted); only the partial Epic A landing exists. No `.old` backups are
+  "exported-but-undefined" note is resolved. `#:aggregate` is **live** (no
+  `#+NIL`; Epic C landed — see Epic C above).
+- **No rewrite work is in flight.** Epic A (through A.5) and Epic C are both
+  landed and committed; the working tree is clean. No `.old` backups are
   pending.
 
 ---
@@ -45,6 +47,20 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 These are settled choices. Each is backed by a test so a future change is
 caught rather than allowed to drift. *Do not* reopen these without an explicit
 user request; they are requirements, not open questions.
+
+- **D-SCOPE — the data frame describes data; it does not compute on it.** The
+data frame is a *description* of data, not a computation engine. Numeric
+conversion/extraction is **Epic E** (below): converting data frames into
+numerical arrays, with the placement decision (in this package vs a separate
+Lisp package) still open.
+- **D-NAMING — strings only; symbols are out.** Column/frame names are
+**strings**; the lenient symbol coercion (`coerce-name` accepting symbols) is
+a pre-1.0 crutch and should be converted away ("convert hard"). No backwards
+compatibility is required until **1.0.0** (we are at **0.1.0**), so breaking
+changes are allowed now. This resolves **Q3** (lenient coercion is a migration
+crutch, not permanent), **M2** (break, don't coerce — the 1.0.0 line is the
+compat boundary), and unblocks **M6** (the `row` → `df-row` rename is now
+clear to do).
 
 - **D-REPR — `df-names` returns a LIST.** `df-names` (src/dataframe.lisp:16)
   returns the `names` slot, which `make-data-frame` fills with
@@ -81,18 +97,13 @@ position**.
   - (c) reject symbols outright (not "lenient").
   - *Recommendation: (a) `symbol-name` — least surprising for a Common Lisp
     user; the "upcase from a keyword" consequence is noted in Q2.*
-- **Q2. Consequence of case-sensitive + keyword coercion.** With `:test
-  'equal` (case-sensitive) **and** symbol coercion, a keyword and a lowercase
-  string diverge: `:group` → `"GROUP"` will **not** find a column stored as the
-  string `"group"`. Is that acceptable, or do we want case-insensitive
-  lookups (upcase both sides before comparing, i.e. keep `equal` on
-  up-cased names)?
-  - *Recommendation: accept the divergence (true case-sensitivity, R-like);
-    document it.*
-- **Q3. Is lenient coercion permanent or a migration crutch?** Should the public
-  API keep accepting symbols forever, or should symbol acceptance be dropped in
-  a later release once callers migrate to strings?
-  - *Recommendation: keep it as a permanent lenient convenience.*
+- **Q2. Consequence of case-sensitive + keyword coercion.** RESOLVED → moot:
+  with D-NAMING landed, symbols no longer coerce at all, so the
+  keyword-vs-string divergence cannot arise. Lookups stay true
+  case-sensitive (`:test 'equal`), R-like; no case-insensitivity added.
+- **Q3. Is lenient coercion permanent or a migration crutch?** RESOLVED → a
+  migration crutch: symbols are being converted away (D-NAMING); no backwards
+  compatibility is required until 1.0.0.
 - **Q4. Name of the new normalizer.** Replace `string-to-symbol`
   (column.lisp:52) with what? `coerce-name`? `as-name`?
   - *Recommendation: `coerce-name`.*
@@ -205,7 +216,49 @@ top of the Epic A model, where name-building simplifies to
   naming helper is `agg-token` (replacing `fun-name`).
 - **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
   from all 5 tests; the suite was green on SBCL/ECL/CCL at the time (152/152;
-  175/175 now).
+  197/197 now).
+
+---
+
+## Epic E — data frame → numerical arrays  **(OPEN — placement undecided)**
+
+Per **D-SCOPE**: the data frame describes data; extracting it into numerical
+arrays for computing is Epic E. The open decision is **where the conversion
+lives**: in `cl-dataframe` itself, or in a separate Lisp package that depends
+on it (keeping the core lean and the numeric dependencies optional). Related
+open questions when picked up:
+- **E1. Placement.** In-package (extra system/component in this asd) vs a
+  separate Quicklisp-visible package depending on `cl-dataframe`?
+- **E2. Array shapes.** One array per column (the `(vector . na-mask)` export
+  already exists — M5), a 2-D array, or both?
+- **E3. NA policy in arrays.** Fillers (lossy), a parallel mask, or error on
+  NA-containing columns?
+- **E4. Dependency policy.** If separate: does it depend on FiveAM/tests, or
+  ship minimal?
+
+---
+
+## Epic D — ABCL support  **(DEFERRED — future epic)**
+
+DECIDED: ABCL support is named **Epic D**. Current state: the suite is
+**38/84** on ABCL — broken at struct construction outright (`make-instance`
+has no primary methods for the structs; the `%make-*` no-arg-`make-instance`
+plus `setf`-on-`slot-value` pattern that works around the ECL-era restriction
+on SBCL/ECL/CCL does not work on ABCL). SBCL/ECL/CCL are green (197/197), so
+this is an implementation-compatibility epic, not a feature epic.
+
+Open questions when it is picked up:
+- **D1. Construction strategy.** Replace the no-arg-`make-instance` pattern
+  with something ABCL accepts (e.g. the generated `make-column`/`make-data-frame`
+  constructors with positional args, a per-implementation `#+` gate, or a
+  small portability shim), or fix whatever makes ABCL reject the current form.
+- **D2. Scope.** Full 197/197 parity on ABCL, or a documented subset?
+- **D3. `loop`/predicate caveats.** Audit the portability rules (no `loop`,
+  no `while`, hand-written accessors) for anything that is ABCL-specific
+  rather than ECL-specific, so the caveats in `AGENTS.md` stay truthful.
+- *Recommendation for when resumed: D1 first with a small spike (one struct,
+  one constructor form) on `abcl --load tests/run.lisp`, then choose the
+  least-invasive pattern that keeps SBCL/ECL/CCL green.*
 
 ---
 
@@ -214,8 +267,8 @@ top of the Epic A model, where name-building simplifies to
 - **M1. Release scope.** RESOLVED (via Q8): "columns by string **or** number"
   ships as one release; positional access is kept in Epic A for the core
   `df-column` accessors. Wider verb coverage can be a follow-on.
-- **M2. Backward-compat policy.** Break existing symbol callers, or coerce
-  them (lenient)? (Drives Q3 and the test churn in A.5.)
+- **M2. Backward-compat policy.** RESOLVED → break, don't coerce: no backwards
+  compatibility is required until 1.0.0 (we are at 0.1.0). See D-NAMING.
 - **M3. Documentation.** When names become strings, update `AGENTS.md`
   ("Frame names are normalized to symbols …") and `README.md`/`examples/demo.lisp`
   call sites accordingly.
@@ -224,6 +277,25 @@ top of the Epic A model, where name-building simplifies to
   RESOLVED — the `verbs.lisp.old` / `dataframe-tests.lisp.old` from the
   reverted `aggregate` attempt no longer exist (verified); no `.old` backups
   are pending.
+- **M5. NA representation for `as-list-of-lists`.** RESOLVED → **Option 2**
+  (`2298f71`): the function returns a list of `(VECTOR . NA-MASK)` pairs —
+  the vector keeps the type's filler at NA slots and the mask (NIL when the
+  column has no NAs) records missingness exactly; the mask is a copy, so the
+  result never aliases the input frame. The reconstruction path is
+  `make-column` with the new `:na-mask` keyword (the mask alone decides
+  missingness; a NIL at an unmasked slot of an `:object` column is a value).
+  Rejected alternatives: Option 1 (return lists — loses the typed-vector
+  representation), Option 3 (keep vectors, document the lossy filler — a
+  documented footgun), Option 4 (widen numeric columns to `t` — drops the
+  typed promise), and numbered NA sentinel symbols (`*NA:1*`…`*NA:5*` — the
+  mask plus column identity already record *where* and *which*, and sentinels
+  cannot live in typed numeric vectors). Demo: `df-na-demo` in
+  `examples/demo.lisp`.
+- **M6. Name of the exported `row` function.** RESOLVED → renamed to
+  **`df-row`** with the D-NAMING conversion (no compat required before
+  1.0.0). The hardening bundle documented the NA hazard on
+  `col-data`, the `agg-token` invariant, and the `filter` function-path cost
+  in docstrings (no behaviour change).
 
 ---
 
@@ -232,7 +304,10 @@ top of the Epic A model, where name-building simplifies to
    access) — the foundation. ✅ DONE.
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
    gated tests. ✅ DONE.
-3. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
+3. **Epic D** (ABCL support) — implementation compatibility; independent of
+   the name/label work. ⏸ DEFERRED (named).
+4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q3, Q9, Q10, B1–B5, M2, M3 before implementing.**
-(Q1, Q4–Q8, C1–C7, M1 and M4 are resolved; see A.1–A.5 and Epic C above.)
+**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, M3
+before implementing.** (Q1–Q8, C1–C7, M1, M2, M4, M5 and M6 are resolved;
+see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)

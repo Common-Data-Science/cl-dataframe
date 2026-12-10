@@ -6,17 +6,19 @@ status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
 >> **Current status:** the suite compiles and runs on **SBCL, ECL and CCL** —
-> **175/175 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
+> **197/197 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
 > fixed (the `setf` now sits inside the inner `let`). Epic A is landed through
 > A.5 (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
 > 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
-> (`aggregate` re-enabled, 5 tests live). Since the 152/152 baseline, three
-> reviewed fix sets landed with regression tests: `1b07c9d` (error-report +
-> print-object), `7e27d01` (`col-set!` NA-model reconciliation), `b178fe3`
-> (`rbind` target validation). `string-to-symbol` is fully removed from
-> `src/`. **ABCL is broken** at struct construction (`make-instance` has no
-> primary methods); deferred. Verification is on SBCL (reference) + ECL + CCL.
-> See *Current state* / *Build & test status* in `AGENTS.md`.
+> (`aggregate` re-enabled, 5 tests live). Since the 152/152 baseline, four
+> reviewed change sets landed with regression tests: `17de4d0`
+> (error-report + print-object), `c620b43` (`col-set!` NA-model
+> reconciliation), `c057823` (`rbind` target validation), `2298f71`
+> (lossless NA export + `:na-mask` reconstruction; see ROADMAP M5 and
+> `df-na-demo`). `string-to-symbol` is fully removed from `src/`. **ABCL is
+> broken** at struct construction (`make-instance` has no primary methods);
+> deferred. Verification is on SBCL (reference) + ECL + CCL. See *Current
+> state* / *Build & test status* in `AGENTS.md`.
 
 ---
 
@@ -99,9 +101,8 @@ runs — verify it.
    - add/replace a column → `df-with-column` / `column-from-producer`
    - remove columns → `df-without-columns`
    - per-column map → `mapcar` over `(df-columns df)`
-   - names: accept symbol-or-string, normalise with `coerce-name`, and compare
-     names with `:test 'equal` (the Epic A model, now complete across `mutate`/`group-by`
-     been migrated — see *Current state* in `AGENTS.md`).
+   - names: accept a STRING only (D-NAMING — symbols error), normalise with
+     `coerce-name`, and compare names with `:test 'equal`
    - **Always wrap a returned row list in `df-subset-rows`** so the function
      returns a data frame, not raw indices (the `filter` bug).
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /

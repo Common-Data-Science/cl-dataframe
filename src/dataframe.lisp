@@ -143,7 +143,7 @@ if the index is negative or out of range."
 returns a two-element vector."
   (list (df-row-count df) (length (df-columns df))))
 
-(defun row (df i &optional (columns nil columns-p))
+(defun df-row (df i &optional (columns nil columns-p))
   "Return the I-th row of DF as a list of values, in column order. With
 COLUMNS, return only those named columns."
   (let ((cols (if columns-p
@@ -172,15 +172,21 @@ When NAMES is omitted, columns are named COL1, COL2, ..."
     (make-data-frame (nreverse cols))))
 
 (defun as-list-of-lists (df)
-  "Return DF as a list of column vectors (one per column), each coerced to a
-fresh vector with NAs rendered as NIL."
+  "Return DF as a list of (VECTOR . NA-MASK) pairs, one per column. VECTOR
+is a fresh vector of the column's element type with the NA positions filled
+by the type's legal filler value; NA-MASK is NIL when the column has no NAs,
+otherwise a byte vector (1 at NA positions), matching the column's own NA
+mask convention. No information is lost: the pair records both the values
+and the missingness exactly. The mask is a COPY, so the result never
+aliases the input frame's internals."
   (mapcar (lambda (col)
             (let* ((n (col-length col))
                    (etype (type-element-type (col-type col)))
                    (vec (make-array n :element-type etype
-                                    :initial-element (%column-initial-element etype))))
+                                    :initial-element (%column-initial-element etype)))
+                   (mask (col-na-mask col)))
               (dotimes (i n)
                 (unless (col-null-p col i)
                   (setf (aref vec i) (col-ref col i))))
-              vec))
+              (cons vec (when mask (copy-seq mask)))))
           (df-columns df)))

@@ -24,7 +24,7 @@
    #:data-frame #:make-data-frame
    #:df-names #:df-columns #:df-column #:df-column-p
    #:df-row-count #:df-shape #:df-names-as-list
-   #:row
+   #:df-row
 
    ;; Verbs / operations (src/verbs.lisp)
    #:select #:drop-columns #:rename-columns #:add-column #:mutate
