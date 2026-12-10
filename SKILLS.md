@@ -33,6 +33,37 @@ An alternative way to offer a fix for review, use only when requested.
 4. **Leave the `.old` file in place.** The user deletes it to approve
    (equivalent to commit). Do not delete it yourself.
 
+## Skill: use the pi CL extensions (cl-parens / cl-package-lint / cl-test-matrix)
+
+Three pi extensions support CL development here. They are installed as
+pi packages (see `~/Desktop/Projects/HOUSEKEEPING-pi-packages.md`);
+check `pi list` to confirm what is active.
+
+1. **cl-parens** — reader-aware paren checking. Runs automatically:
+   `write`/`edit` calls on `*.lisp` files are **blocked** when the result
+   is unbalanced or has an unterminated string/`#|` comment. On-demand:
+   use the `cl_check_parens` tool (argument: `path`) after external
+   edits, or when a compile fails with an `end of file` READ error.
+2. **cl-package-lint** — portability/style gate. Same automatic
+   interception, blocking edits that introduce `loop`, `while`,
+   `charp`/`single-float-p`, `defstruct` slot options,
+   `make-instance` keyword initargs, or `t`/`nil` bindings. On-demand:
+   use the `cl_lint_package` tool on a file or the whole `src` tree
+   before committing.
+3. **cl-test-matrix** — multi-implementation test runner. Use the
+   `cl_test_matrix` tool instead of hand-running the four interpreters:
+   it purges stale `*.fas`/`*.fasl`, runs `tests/run.lisp` on
+   SBCL/ECL/CCL/ABCL, pipes through `tests/fiveam-progress.py`, and
+   reports PASS/FAIL/SKIP/TIMEOUT per implementation. Expected today:
+   SBCL/ECL/CCL PASS (197/197), ABCL FAIL (known, deferred).
+   Optional arguments: `project`, `runner`, `parser`, `impls`,
+   `clean` (default true), `timeoutMs`.
+4. A blocked edit is **not applied** — fix the reported form and retry;
+   the diagnostics name the line and the rule.
+5. Manage the packages with `pi list`, `pi remove <source>`, and
+   `pi update --extensions`; declarations live in
+   `~/.pi/agent/settings.json` (add `--local` for project scope).
+
 ## Skill: build & test
 
 1. Remove stale output first: `rm -f src/*.fas src/*.fasl`.
