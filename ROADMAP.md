@@ -269,9 +269,10 @@ Open questions when it is picked up:
   `df-column` accessors. Wider verb coverage can be a follow-on.
 - **M2. Backward-compat policy.** RESOLVED → break, don't coerce: no backwards
   compatibility is required until 1.0.0 (we are at 0.1.0). See D-NAMING.
-- **M3. Documentation.** When names become strings, update `AGENTS.md`
-  ("Frame names are normalized to symbols …") and `README.md`/`examples/demo.lisp`
-  call sites accordingly.
+- **M3. Documentation.** RESOLVED → done with the D-NAMING conversion
+  (`4b89563`): `AGENTS.md` conventions/Current state, `SKILLS.md` and
+  `examples/demo.lisp` all describe/uses the strings-only model; `README.md`
+  needed no name call sites.
 - **M4. `.old` review convention.** Per `AGENTS.md`, changes are proposed by
   writing `NAME.lisp.old` and leaving it for the user to delete on approval.
   RESOLVED — the `verbs.lisp.old` / `dataframe-tests.lisp.old` from the
@@ -308,6 +309,6 @@ Open questions when it is picked up:
    the name/label work. ⏸ DEFERRED (named).
 4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, M3
-before implementing.** (Q1–Q8, C1–C7, M1, M2, M4, M5 and M6 are resolved;
+**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4
+before implementing.** (Q1–Q8, C1–C7, M1–M6 are resolved;
 see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)
