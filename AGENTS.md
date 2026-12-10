@@ -61,12 +61,12 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **190/190** | Green — primary; verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | **190/190** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
-| CCL   | `/opt/local/bin/ccl64` | **190/190** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
+| SBCL  | `/opt/local/bin/sbcl`  | **197/197** | Green — primary; verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **197/197** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
+| CCL   | `/opt/local/bin/ccl64` | **197/197** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
 | ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
 
-- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 190/190. Since the
+- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 197/197. Since the
   152/152 baseline, four reviewed-and-committed change sets landed (each with
   regression tests, each verified to fail against the pre-change source):
   `17de4d0` (column-length-mismatch report + print-object tag), `c620b43`
@@ -89,10 +89,11 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   `make-instance` has no primary methods, the ECL-era restriction the
   `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
   on ABCL. It is deferred.
-- Pending proposals: the three `.md.old` doc-refresh backups (AGENTS/ROADMAP/
-  SKILLS) for this status update are pending review — delete them to approve.
-  Per the `.old` convention, a `NAME.old` file is a pending proposal — the
-  user deletes it to approve (equivalent to a commit).
+- **D-NAMING conversion is landed** (this change set): `coerce-name` is
+  strings-only (symbols error), `row` is renamed to `df-row` (M6), Q2 is
+  moot, and the tests/demo/docs are converted. Suite is 197/197 on
+  SBCL/ECL/CCL; the conversion is enforced by
+  `naming/strings-only-symbols-rejected`. No `.old` backups are pending.
 
 The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
 obsolete — superseded by the Epic A work and the post-review fix sets.
@@ -108,7 +109,7 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL, ECL and CCL are all green (**190/190**).
+> **Status today:** SBCL, ECL and CCL are all green (**197/197**).
 > **ABCL is broken** at struct construction (`make-instance` has no
 > primary methods); deferred. Verification runs on **SBCL** as the reference;
 > ECL and CCL are second/third green targets.
@@ -225,16 +226,21 @@ tests. All four are committed.
 
 - **Epic A is landed through A.5** (commits `4c209d8` partial + `493e0be`
   `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
-  `ad050ca` positional access). `coerce-name` (`column.lisp`) now
-  normalises a symbol-or-string to a **string** and is used in `make-column`,
-  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, `add-column`,
-  **and `mutate`/`group-by`**. `df-names` returns a **list of strings**
-  (decision **D-REPR**, enforced by the `df/names-is-a-list` test).
+  `ad050ca` positional access). `coerce-name` (`column.lisp`) is the single
+  name-normalisation site and is used in `make-column`, `df-column`,
+  `make-data-frame`, `rename-columns`, `df-without-columns`, `add-column`,
+  **`mutate`/`group-by`** and `aggregate`. `df-names` returns a **list of
+  strings** (decision **D-REPR**, enforced by the `df/names-is-a-list` test).
+- **D-NAMING is landed** — names are **strings only**: `coerce-name` errors on
+  anything non-string (the pre-1.0 lenient symbol coercion is removed; no
+  backwards compatibility is required until 1.0.0), and the exported row
+  accessor is **`df-row`** (renamed from `row`, M6). Enforced by the
+  `naming/strings-only-symbols-rejected` test.
 - **Epic C is landed** — `aggregate` and its 5 tests are live: `aggregate` uses
   string-only name-building (`format nil "~A-~A" …`), per-column `fun` resolution
   (`resolve-agg-fun`, default `:mean` for absent columns), a clean `agg-token`
   naming helper, and NA-aware type inference (`make-column` infers from
-  non-missing values). SBCL/ECL/CCL green at **190/190**; ABCL is broken at
+  non-missing values). SBCL/ECL/CCL green at **197/197**; ABCL is broken at
   construction (deferred). Since then: `17de4d0` (error-report + print-object
   fixes), `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind`
   target validation), `2298f71` (lossless NA export + `:na-mask`
@@ -246,7 +252,7 @@ tests. All four are committed.
 - **`cbind` paren bug — RESOLVED.** The `setf` now sits inside the inner `let`
   and the stray `)` was dropped; `cbind` builds a new frame correctly (3-col
   result from a 2-col frame + 1 new column, input untouched). The `cbind` test
-  passes (suite 129/129 at the time; 190/190 now).
+  passes (suite 129/129 at the time; 197/197 now).
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
@@ -354,13 +360,16 @@ review used for this very document.)
 - **Names**: hyphenated symbols in mixed case as written (`df-column`,
   `col-ref`, `infer-type`, `column-length-mismatch`). Public verbs are lowercase
   (`select`, `filter`, `mutate`).
-- **Frame names are normalized to strings** via `coerce-name` (a symbol is
-  coerced with `symbol-name`; a string passes through; anything else errors)
-  at construction, and names are compared **case-sensitively** with `:test
-  'equal`. This is the **Epic A** model, landed through A.5: `make-column`,
-  `df-column`, `make-data-frame`, `rename`, `df-without-columns`, `add-column`,
-  `mutate`, `group-by` and `aggregate` all use `coerce-name` + `:test 'equal`.
-  When adding a name comparison, use `coerce-name` + `:test 'equal`.
+- **Frame names are STRINGS ONLY** (decision **D-NAMING**, ROADMAP): a string
+  passes through `coerce-name` unchanged (idempotent); a symbol or anything
+  else **errors** — the pre-1.0 lenient symbol coercion has been removed (no
+  backwards compatibility is required until 1.0.0; we are at 0.1.0). Names are
+  compared **case-sensitively** with `:test 'equal`.
+  `make-column`, `df-column`, `make-data-frame`, `rename-columns`,
+  `df-without-columns`, `add-column`, `mutate`, `group-by` and `aggregate` all
+  go through `coerce-name` + `:test 'equal`. When adding a name comparison,
+  use `coerce-name` + `:test 'equal`. The exported row accessor is `df-row`
+  (renamed from `row`, decision M6).
 - **Whitespace is not significant (in code).** The Common Lisp reader discards
   all whitespace *between tokens* — spaces, tabs, and newlines all collapse to a
   single gap, so `(foo bar)` and `(foo  bar)` are the *same* form. Consequence

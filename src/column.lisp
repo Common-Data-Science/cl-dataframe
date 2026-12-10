@@ -57,24 +57,24 @@ column whose NA mask is NIL."
 ;;; --------------------------------------------------------------------------
 ;;; Name normalisation
 ;;;
-;;; Public verbs accept a column name as either a symbol or a string. The one
-;;; place that reduces either to the canonical name used internally is
-;;; COERCE-NAME: a string is used as-is and a symbol is coerced via
-;;; SYMBOL-NAME. It is idempotent (a string is returned unchanged) so it may be
-;;; called unconditionally. Names are compared CASE-SENSITIVELY (:test 'equal),
-;;; so a keyword coerces to its upcase name (":group" -> "GROUP"), distinct
-;;; from the lowercase string "group".
+;;; Public verbs accept a column name as a STRING only. Per D-NAMING
+;;; (ROADMAP), the pre-1.0 lenient symbol coercion has been removed: no
+;;; backwards compatibility is required until 1.0.0. COERCE-NAME is the one
+;;; place that reduces a name to the canonical form used internally: a string
+;;; is used as-is (idempotent, so it may be called unconditionally); anything
+;;; else — symbol, keyword, number — is an error. Names are compared
+;;; CASE-SENSITIVELY (:test 'equal).
 
 (defun coerce-name (name)
-  "Normalise a column/frame NAME to a string: a symbol is coerced via
-SYMBOL-NAME, a string is returned unchanged. This is the single point where a
-symbol may reach the name model, so it is the only coercion site in the
-library. Names are compared case-sensitively (:test 'equal)."
-  (if (symbolp name)
-      (symbol-name name)
-      (if (stringp name)
-          name
-          (error "Invalid column name: ~A" name))))
+  "Normalise a column/frame NAME to a string: a string is returned unchanged
+(idempotent); anything else errors. Per D-NAMING the API is strings-only —
+symbols are no longer coerced (a pre-1.0.0 breaking change; no backwards
+compatibility is required until 1.0.0). Names are compared case-sensitively
+(:test 'equal)."
+  (if (stringp name)
+      name
+      (error "Invalid column name ~S: names are strings (D-NAMING)"
+             name)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Construction

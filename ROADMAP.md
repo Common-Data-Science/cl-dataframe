@@ -24,7 +24,7 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **190/190, 0 FAILED, 0 ERRORED** — green.
+- **Test status:** SBCL, ECL and CCL **197/197, 0 FAILED, 0 ERRORED** — green.
   Since the 152/152 baseline: `17de4d0` (error-report + print-object fixes),
   `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
   validation), `2298f71` (lossless NA export + `:na-mask` reconstruction — see
@@ -97,14 +97,10 @@ position**.
   - (c) reject symbols outright (not "lenient").
   - *Recommendation: (a) `symbol-name` — least surprising for a Common Lisp
     user; the "upcase from a keyword" consequence is noted in Q2.*
-- **Q2. Consequence of case-sensitive + keyword coercion.** With `:test
-  'equal` (case-sensitive) **and** symbol coercion, a keyword and a lowercase
-  string diverge: `:group` → `"GROUP"` will **not** find a column stored as the
-  string `"group"`. Is that acceptable, or do we want case-insensitive
-  lookups (upcase both sides before comparing, i.e. keep `equal` on
-  up-cased names)?
-  - *Recommendation: accept the divergence (true case-sensitivity, R-like);
-    document it.*
+- **Q2. Consequence of case-sensitive + keyword coercion.** RESOLVED → moot:
+  with D-NAMING landed, symbols no longer coerce at all, so the
+  keyword-vs-string divergence cannot arise. Lookups stay true
+  case-sensitive (`:test 'equal`), R-like; no case-insensitivity added.
 - **Q3. Is lenient coercion permanent or a migration crutch?** RESOLVED → a
   migration crutch: symbols are being converted away (D-NAMING); no backwards
   compatibility is required until 1.0.0.
@@ -220,7 +216,7 @@ top of the Epic A model, where name-building simplifies to
   naming helper is `agg-token` (replacing `fun-name`).
 - **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
   from all 5 tests; the suite was green on SBCL/ECL/CCL at the time (152/152;
-  190/190 now).
+  197/197 now).
 
 ---
 
@@ -248,7 +244,7 @@ DECIDED: ABCL support is named **Epic D**. Current state: the suite is
 **38/84** on ABCL — broken at struct construction outright (`make-instance`
 has no primary methods for the structs; the `%make-*` no-arg-`make-instance`
 plus `setf`-on-`slot-value` pattern that works around the ECL-era restriction
-on SBCL/ECL/CCL does not work on ABCL). SBCL/ECL/CCL are green (190/190), so
+on SBCL/ECL/CCL does not work on ABCL). SBCL/ECL/CCL are green (197/197), so
 this is an implementation-compatibility epic, not a feature epic.
 
 Open questions when it is picked up:
@@ -256,7 +252,7 @@ Open questions when it is picked up:
   with something ABCL accepts (e.g. the generated `make-column`/`make-data-frame`
   constructors with positional args, a per-implementation `#+` gate, or a
   small portability shim), or fix whatever makes ABCL reject the current form.
-- **D2. Scope.** Full 190/190 parity on ABCL, or a documented subset?
+- **D2. Scope.** Full 197/197 parity on ABCL, or a documented subset?
 - **D3. `loop`/predicate caveats.** Audit the portability rules (no `loop`,
   no `while`, hand-written accessors) for anything that is ABCL-specific
   rather than ECL-specific, so the caveats in `AGENTS.md` stay truthful.
@@ -295,12 +291,11 @@ Open questions when it is picked up:
   mask plus column identity already record *where* and *which*, and sentinels
   cannot live in typed numeric vectors). Demo: `df-na-demo` in
   `examples/demo.lisp`.
-- **M6. Name of the exported `row` function.** OPEN → unblocked by D-NAMING
-  (no compat required before 1.0.0): the `row` → `df-row` rename is now
-clear to execute. The hardening bundle documented the NA hazard on
+- **M6. Name of the exported `row` function.** RESOLVED → renamed to
+  **`df-row`** with the D-NAMING conversion (no compat required before
+  1.0.0). The hardening bundle documented the NA hazard on
   `col-data`, the `agg-token` invariant, and the `filter` function-path cost
-  in docstrings (no behaviour change); the `row` rename is the remaining
-  item, pending execution.
+  in docstrings (no behaviour change).
 
 ---
 
@@ -313,6 +308,6 @@ clear to execute. The hardening bundle documented the NA hazard on
    the name/label work. ⏸ DEFERRED (named).
 4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q2, Q9, Q10, B1–B5, D1–D3, E1–E4, M3, M6 execution
-before implementing.** (Q1, Q3, Q4–Q8, C1–C7, M1, M2, M4 and M5 are resolved;
+**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, M3
+before implementing.** (Q1–Q8, C1–C7, M1, M2, M4, M5 and M6 are resolved;
 see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)

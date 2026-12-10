@@ -143,7 +143,7 @@ if the index is negative or out of range."
 returns a two-element vector."
   (list (df-row-count df) (length (df-columns df))))
 
-(defun row (df i &optional (columns nil columns-p))
+(defun df-row (df i &optional (columns nil columns-p))
   "Return the I-th row of DF as a list of values, in column order. With
 COLUMNS, return only those named columns."
   (let ((cols (if columns-p

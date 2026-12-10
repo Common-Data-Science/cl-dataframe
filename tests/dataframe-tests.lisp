@@ -27,7 +27,7 @@
    (list '("a" "b" "c" "d" "e")
          '(1 1 2 2 3)
          '(10.0d0 20.0d0 30.0d0 40.0d0 50.0d0))
-   '(:name :group :height)))
+   '("NAME" "GROUP" "HEIGHT")))
 
 ;;; --------------------------------------------------------------------------
 ;;; should-error
@@ -256,7 +256,7 @@ as-is."
 ;;;
 
 (test column/basic
-  (let ((c (make-column :x '(1 2 3))))
+  (let ((c (make-column "X" '(1 2 3))))
     (is (equal  "X" (col-name c)))
     (is (equal  :fixnum (col-type c)))
     (is (equal  3 (col-length c)))
@@ -264,40 +264,40 @@ as-is."
     (is (equal  3 (col-ref c 2)))))
 
 (test column/na-from-nil
-  (let ((c (make-column :x '(1 nil 3))))
+  (let ((c (make-column "X" '(1 nil 3))))
     (is (equal  nil (col-null-p c 0)))
     (is (equal  t   (col-null-p c 1)))
     (is (equal  nil (col-ref c 1)))
     (is (equal  3   (col-length c)))))
 
 (test column/na-marker
-  (let ((c (make-column :x (list 1 *na* 3))))
+  (let ((c (make-column "X" (list 1 *na* 3))))
     (is (equal  t (col-null-p c 1)))
     (is (equal  1 (col-ref c 0)))))
 
 (test column/setf
-  (let ((c (make-column :x '(1 2 3))))
+  (let ((c (make-column "X" '(1 2 3))))
     (setf (col-ref c 1) 99)
     (is (equal  99 (col-ref c 1)))))
 
 (test column/setf-creates-mask
-  (let ((c (make-column :x '(1 2 3))))
+  (let ((c (make-column "X" '(1 2 3))))
     (setf (col-ref c 0) nil)
     (is (equal  t (col-null-p c 0)))))
 
 (test column/explicit-type
-  (let ((c (make-column :x '(1 2 3) :type :double-float)))
+  (let ((c (make-column "X" '(1 2 3) :type :double-float)))
     (is (equal  :double-float (col-type c)))
     (is (equal  3.0d0 (col-ref c 2)))))
 
 (test column/boolean
-  (let ((c (make-column :flag '(t nil t))))
+  (let ((c (make-column "FLAG" '(t nil t))))
     (is (equal  :boolean (col-type c)))
     (is (equal  t (col-ref c 0)))
     (is (equal  nil (col-ref c 1)))))
 
 (test column/string
-  (let ((c (make-column :s '("aa" "bb"))))
+  (let ((c (make-column "S" '("aa" "bb"))))
     (is (equal  :string (col-type c)))
     (is (equal  "aa" (col-ref c 0)))))
 
@@ -321,15 +321,15 @@ as-is."
     (is (listp (df-names df)))
     (is (not (vectorp (df-names df))))))
 
-(test df/row
+(test df/df-row
   (let ((df (iris-frame)))
-    (is (equal  '("a" 1 10.0d0) (row df 0)))
-    (is (equal  '("e" 3 50.0d0) (row df 4)))))
+    (is (equal  '("a" 1 10.0d0) (df-row df 0)))
+    (is (equal  '("e" 3 50.0d0) (df-row df 4)))))
 
 (test df/column-access
   (let ((df (iris-frame)))
     (is (equal  '(10.0d0 20.0d0 30.0d0 40.0d0 50.0d0)
-		(coerce (col-data (df-column df :height)) 'list)))))
+		(coerce (col-data (df-column df "HEIGHT")) 'list)))))
 
 (test df/positional-column-access
   (let ((df (iris-frame)))
@@ -351,13 +351,13 @@ as-is."
 (test df/column-mismatch-errors
   (should-error
    (make-data-frame
-    (list (make-column :a '(1 2 3))
-          (make-column :b '(1 2)))
+    (list (make-column "A" '(1 2 3))
+          (make-column "B" '(1 2)))
     'column-length-mismatch)))
 
 (test df/unknown-column-errors
       (signals unknown-column
-	       (df-column (iris-frame) :nope)))
+	       (df-column (iris-frame) "NOPE")))
 
   ;; (should-error
   ;;  (df-column (iris-frame) :nope)
@@ -366,8 +366,8 @@ as-is."
 (test df/duplicate-names-error
   (should-error
    (make-data-frame
-    (list (make-column :a '(1 2))
-          (make-column :a '(3 4))))))
+    (list (make-column "A" '(1 2))
+          (make-column "A" '(3 4))))))
 
 (test df/from-list-of-lists-auto-names
   (let ((df (from-list-of-lists (list '(1 2) '(3 4)))))
@@ -413,25 +413,25 @@ as-is."
 
 (test select/single
   (let ((df (iris-frame)))
-    (is (equal  '("HEIGHT") (df-names (select df :height))))))
+    (is (equal  '("HEIGHT") (df-names (select df "HEIGHT"))))))
 
 (test select/reorder
   (let ((df (iris-frame)))
     (is (equal  '("HEIGHT" "GROUP" "NAME")
-		(df-names (select df :height :group :name))))))
+		(df-names (select df "HEIGHT" "GROUP" "NAME"))))))
 
 (test drop-columns
   (let ((df (iris-frame)))
     (is (equal  '("GROUP" "HEIGHT")
-		(df-names (drop-columns df :name))))))
+		(df-names (drop-columns df "NAME"))))))
 
 (test rename-columns
   (let ((df (iris-frame)))
     (is (equal  '("LABEL" "GROUP" "HEIGHT")
-		(df-names (rename-columns df :name :label)))))
+		(df-names (rename-columns df "NAME" "LABEL")))))
   ;; Original frame untouched.
   (let ((df (iris-frame)))
-    (rename-columns df :name :label)
+    (rename-columns df "NAME" "LABEL")
     (is (equal  '("NAME" "GROUP" "HEIGHT") (df-names df)))))
 
 ;;; --------------------------------------------------------------------------
@@ -440,37 +440,37 @@ as-is."
 
 (test add-column/function
   (let ((df (iris-frame)))
-    (let ((out (add-column df :double
+    (let ((out (add-column df "DOUBLE"
                            #'(lambda (i)
-                               (* 2 (col-ref (df-column df :height) i))))))
+                               (* 2 (col-ref (df-column df "HEIGHT") i))))))
       (is (equal  5 (df-row-count out)))
-      (is (equal  20.0d0 (col-ref (df-column out :double) 0))))))
+      (is (equal  20.0d0 (col-ref (df-column out "DOUBLE") 0))))))
 
 (test add-column/sequence
   (let ((df (iris-frame)))
-    (let ((out (add-column df :label '("x" "y" "z" "w" "v"))))
+    (let ((out (add-column df "LABEL" '("x" "y" "z" "w" "v"))))
       (is (equal  "LABEL" (find "LABEL" (df-names out) :test 'equal)))
-      (is (equal  "z" (col-ref (df-column out :label) 2))))))
+      (is (equal  "z" (col-ref (df-column out "LABEL") 2))))))
 
 (test mutate/replace
       (let* ((df (iris-frame))
 	     (out (mutate df
-			  :height #'(lambda (i)
-				      (col-ref (df-column df :height) i)))))
-	(is (equal  50.0d0 (col-ref (df-column out :height) 4)))))
+			  "HEIGHT" #'(lambda (i)
+				      (col-ref (df-column df "HEIGHT") i)))))
+	(is (equal  50.0d0 (col-ref (df-column out "HEIGHT") 4)))))
 
 (test mutate/add-and-replace
   (let ((df (iris-frame)))
     (let ((out (mutate df
-                       :sq #'(lambda (i)
-                               (let ((h (col-ref (df-column df :height) i)))
+                       "SQ" #'(lambda (i)
+                               (let ((h (col-ref (df-column df "HEIGHT") i)))
                                  (* h h)))
-                       :group #'(lambda (i)
-                                  (1+ (col-ref (df-column df :group) i))))))
-      (is (equal  100.0d0 (col-ref (df-column out :sq) 0)))
-      (is (equal  2 (col-ref (df-column out :group) 0)))
+                       "GROUP" #'(lambda (i)
+                                  (1+ (col-ref (df-column df "GROUP") i))))))
+      (is (equal  100.0d0 (col-ref (df-column out "SQ") 0)))
+      (is (equal  2 (col-ref (df-column out "GROUP") 0)))
       ;; Original untouched.
-      (is (equal  1 (col-ref (df-column df :group) 0))))))
+      (is (equal  1 (col-ref (df-column df "GROUP") 0))))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Verbs: row selection
@@ -480,8 +480,8 @@ as-is."
   (let ((df (iris-frame)))
     (let ((out (slice df 1 3)))
       (is (equal  2 (df-row-count out)))
-      (is (equal  "b" (first (row out 0))))
-      (is (equal  "d" (first (row out 1)))))))
+      (is (equal  "b" (first (df-row out 0))))
+      (is (equal  "d" (first (df-row out 1)))))))
 
 (test head
   (let ((df (iris-frame)))
@@ -489,14 +489,14 @@ as-is."
 
 (test tail
   (let ((df (iris-frame)))
-    (is (equal  "d" (first (row (tail df 2) 0))))
-    (is (equal  "e" (first (row (tail df 2) 1))))))
+    (is (equal  "d" (first (df-row (tail df 2) 0))))
+    (is (equal  "e" (first (df-row (tail df 2) 1))))))
 
 (test filter/predicate
   (let ((df (iris-frame)))
     (let ((out (filter df #'(lambda (r) (> (third r) 25.0d0)))))
       (is (equal  '(30.0d0 40.0d0 50.0d0)
-		  (coerce (col-data (df-column out :height)) 'list)))
+		  (coerce (col-data (df-column out "HEIGHT")) 'list)))
       (is (equal  3 (df-row-count out))))))
 
 (test filter/boolean-mask
@@ -504,23 +504,23 @@ as-is."
     (let ((out (filter df (list t nil t nil t))))
       (is (equal  3 (df-row-count out)))
       (is (equal  '("a" "c" "e")
-		  (coerce (col-data (df-column out :name)) 'list))))))
+		  (coerce (col-data (df-column out "NAME")) 'list))))))
 
 ;;; -------------------------------------------------------------------
 ;;; Stacking
 ;;;
 
 (test rbind
-  (let* ((df1 (from-list-of-lists (list '(1 2)) '(:a)))
-         (df2 (from-list-of-lists (list '(3 4)) '(:a))))
+  (let* ((df1 (from-list-of-lists (list '(1 2)) '("A")))
+         (df2 (from-list-of-lists (list '(3 4)) '("A"))))
     (let ((out (rbind df1 df2)))
       (is (equal  4 (df-row-count out)))
-      (is (equal  '(1 2 3 4) (coerce (col-data (df-column out :a)) 'list))))))
+      (is (equal  '(1 2 3 4) (coerce (col-data (df-column out "A")) 'list))))))
 
 (test cbind
   (let* ((df (iris-frame))
          (orig-cols (df-columns df)))
-    (let ((out (cbind df (make-column :one '(1 1 1 1 1)))))
+    (let ((out (cbind df (make-column "ONE" '(1 1 1 1 1)))))
       ;; Result shape.
       (is (equal  4 (length (df-columns out))))
       (is (equal  "ONE" (find "ONE" (df-names out) :test 'equal)))
@@ -536,13 +536,13 @@ as-is."
 
 (test group-by
   (let* ((df (iris-frame))
-         (g (group-by df :group)))
+         (g (group-by df "GROUP")))
     (is (equal  3 (length (grouping-groups g))))
     (is (equal  2 (length (cdr (first (grouping-groups g))))))))
 
 (test aggregate/mean
   (let* ((df (iris-frame))
-         (out (aggregate df :group :fun :mean)))
+         (out (aggregate df "GROUP" :fun :mean)))
     (is (equal  '("GROUP" "HEIGHT-MEAN") (df-names out)))
     ;; Group 1: (10,20)/2 = 15.0
     (is (equal  15.0d0 (col-ref (df-column out "HEIGHT-MEAN") 0)))
@@ -553,21 +553,21 @@ as-is."
 
 (test aggregate/sum-and-count
   (let* ((df (iris-frame))
-         (out (aggregate df :group
+         (out (aggregate df "GROUP"
                          :fun (make-hash-table :test 'equal)
-                         :columns '(height))))
+                         :columns '("HEIGHT"))))
     ;; No per-column fun given; default :mean.
     (is (equal  3 (df-row-count out)))))
 
 (test aggregate/sum
   (let* ((df (iris-frame))
-         (out (aggregate df :group :fun :sum)))
+         (out (aggregate df "GROUP" :fun :sum)))
     (is (equal  30.0d0 (col-ref (df-column out "HEIGHT-SUM") 0)))
     (is (equal  70.0d0 (col-ref (df-column out "HEIGHT-SUM") 1)))))
 
 (test aggregate/custom-function
   (let* ((df (iris-frame))
-         (out (aggregate df :group :fun #'(lambda (xs)
+         (out (aggregate df "GROUP" :fun #'(lambda (xs)
                                             (reduce #'+ xs :initial-value 0.0d0)))))
     ;; group-mean replaced by a custom fn: sum of heights.
     (is (equal  30.0d0 (col-ref (df-column out "HEIGHT-FN") 0)))))
@@ -579,10 +579,10 @@ as-is."
 (test na-preserved-through-slice
   (let* ((df (from-list-of-lists
               (list '(1 nil 3) '(4 5 6))
-              '(:x :y)))
+              '("X" "Y")))
          (out (slice df 1 2)))
-    (is (equal  t (col-null-p (df-column out :x) 0)))
-    (is (equal  3 (col-ref (df-column out :x) 1)))))
+    (is (equal  t (col-null-p (df-column out "X") 0)))
+    (is (equal  3 (col-ref (df-column out "X") 1)))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Printing
@@ -607,7 +607,7 @@ as-is."
   ;; marks the rest. Guards the positional (DF STREAM N) call.
   (let* ((df (from-list-of-lists
               (list '(1 2 3 4 5 6) '(10 20 30 40 50 60))
-              '(:x :y)))
+              '("X" "Y")))
          (s (make-string-output-stream)))
     (print-data-frame df s 3)
     ;; 6 rows, 3 shown -> 3 more.
@@ -615,7 +615,7 @@ as-is."
 
 (test print/na-renders-as-na
   ;; A missing value prints as the literal "NA".
-  (let* ((df (from-list-of-lists (list (list 1 nil 3)) '(:x)))
+  (let* ((df (from-list-of-lists (list (list 1 nil 3)) '("X")))
          (s (make-string-output-stream)))
     (print-data-frame df s)
     (is (equal t (not (null (search "NA" (get-output-stream-string s))))))))
@@ -623,8 +623,8 @@ as-is."
 (test aggregate/ignores-na
   (let* ((df (from-list-of-lists
               (list '(1 1 2 2) (list 10.0d0 *na* 30.0d0 40.0d0))
-              '(:g :v)))
-         (out (aggregate df :g :fun :mean)))
+              '("G" "V")))
+         (out (aggregate df "G" :fun :mean)))
     ;; Group 1: only 10.0d0 is present -> 10.0
     (is (equal  10.0d0 (col-ref (df-column out "V-MEAN") 0)))
     ;; Group 2: (30+40)/2 = 35.0
@@ -713,8 +713,8 @@ as-is."
   ;; whose message names rbind and the offending shape: a wrong column
   ;; count, mismatched frame names, or a target that is neither a frame nor
   ;; a list. A well-formed list target must still stack correctly.
-  (let ((df1 (from-list-of-lists (list '(1 2)) '(:a)))
-        (df3 (from-list-of-lists (list '(1 2)) '(:z))))
+  (let ((df1 (from-list-of-lists (list '(1 2)) '("A")))
+        (df3 (from-list-of-lists (list '(1 2)) '("Z"))))
     (flet ((rbind-message (thunk)
              (princ-to-string
               (handler-case (funcall thunk) (error (c) c)))))
@@ -755,3 +755,20 @@ as-is."
       (is (equal "a" (col-ref col2 0))))
     ;; Length mismatch is an error.
     (should-error (make-column "x" (vector 1 2 3) :na-mask (vector 0 1)))))
+
+(test naming/strings-only-symbols-rejected
+  ;; D-NAMING (ROADMAP): names are strings only; the pre-1.0 lenient symbol
+  ;; coercion is removed (no backwards compatibility required until 1.0.0).
+  ;; A symbol or keyword as a column name must now error, at BOTH the
+  ;; coercion site (coerce-name / make-column) and the lookup site
+  ;; (df-column). A string still round-trips unchanged (idempotent).
+  (should-error (cl-dataframe::coerce-name 'group))
+  (should-error (cl-dataframe::coerce-name :group))
+  (should-error (make-column 'x '(1 2 3)))
+  (let ((df (iris-frame)))
+    (should-error (df-column df 'name))
+    (should-error (df-column df :name)))
+  ;; Idempotence for strings is preserved.
+  (is (equal "NAME" (cl-dataframe::coerce-name "NAME")))
+  ;; The exported accessor is df-row now (M6), not row.
+  (is (equal '("a" 1 10.0d0) (df-row (iris-frame) 0))))

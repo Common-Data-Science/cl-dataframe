@@ -196,7 +196,7 @@ may be:
     (if (functionp pred-or-mask)
         (progn
           (dotimes (i n)
-            (when (funcall pred-or-mask (row df i))
+            (when (funcall pred-or-mask (df-row df i))
               (push i out)))
           (df-subset-rows df (nreverse out)))
         (let ((mask pred-or-mask))

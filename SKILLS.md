@@ -6,7 +6,7 @@ status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
 >> **Current status:** the suite compiles and runs on **SBCL, ECL and CCL** —
-> **190/190 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
+> **197/197 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
 > fixed (the `setf` now sits inside the inner `let`). Epic A is landed through
 > A.5 (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
 > 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
@@ -101,9 +101,8 @@ runs — verify it.
    - add/replace a column → `df-with-column` / `column-from-producer`
    - remove columns → `df-without-columns`
    - per-column map → `mapcar` over `(df-columns df)`
-   - names: accept symbol-or-string, normalise with `coerce-name`, and compare
-     names with `:test 'equal` (the Epic A model, now complete across `mutate`/`group-by`
-     been migrated — see *Current state* in `AGENTS.md`).
+   - names: accept a STRING only (D-NAMING — symbols error), normalise with
+     `coerce-name`, and compare names with `:test 'equal`
    - **Always wrap a returned row list in `df-subset-rows`** so the function
      returns a data frame, not raw indices (the `filter` bug).
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /
