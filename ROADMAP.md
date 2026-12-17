@@ -157,7 +157,7 @@ Switch name comparisons from `:test #'eq` to `:test 'equal`, and add
 
 ---
 
-## Epic B — Row labels / row access by string  **(PARKED — future epic)**
+## Epic B — Row labels / row access by string  **(PARKED — future epic, confirmed)**
 
 Rows are currently purely positional (integers): `col-ref col i`,
 `row df i` (dataframe.lisp:131), `df-copy-column`, and `grouping-groups` =
@@ -219,13 +219,14 @@ top of the Epic A model, where name-building simplifies to
 
 ---
 
-## Epic E — data frame → numerical arrays  **(OPEN — placement undecided)**
+## Epic E — data frame → numerical arrays  **(PARKED — future epic)**
 
 Per **D-SCOPE**: the data frame describes data; extracting it into numerical
-arrays for computing is Epic E. The open decision is **where the conversion
-lives**: in `cl-dataframe` itself, or in a separate Lisp package that depends
-on it (keeping the core lean and the numeric dependencies optional). Related
-open questions when picked up:
+arrays for computing is Epic E. **Parked by user decision** — do not pick up
+until the user un-parks it. The open decision when picked up is **where the
+conversion lives**: in `cl-dataframe` itself, or in a separate Lisp package
+that depends on it (keeping the core lean and the numeric dependencies
+optional). Related open questions when picked up:
 - **E1. Placement.** In-package (extra system/component in this asd) vs a
   separate Quicklisp-visible package depending on `cl-dataframe`?
 - **E2. Array shapes.** One array per column (the `(vector . na-mask)` export
@@ -370,8 +371,10 @@ Open questions when it is picked up:
    197/197. Findings in `ABCL.md`.
 4. **Epic F** (CLOS verbs: generic functions over classes) — superstructure
    on Epic D's defclass foundation. ⏸ OPEN (named).
-5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
+5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
+6. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
 
-**Awaiting decisions on Q9, Q10, B1–B5, E1–E4, F1–F8
-before implementing.** (Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved;
-see A.1–A.5, Epic C, Epic D, and D-SCOPE/D-NAMING above.)
+**Awaiting decisions on Q9, Q10, F1–F8 before implementing Epic F.** B1–B5
+and E1–E4 remain open but deferred until the corresponding epics are un-parked.
+(Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved; see A.1–A.5, Epic C,
+Epic D, and D-SCOPE/D-NAMING above.)
