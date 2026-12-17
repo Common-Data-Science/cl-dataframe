@@ -64,9 +64,9 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 | SBCL  | `/opt/local/bin/sbcl`  | **197/197** | Green — primary; verified with `tests/fiveam-progress.py`. |
 | ECL   | `/opt/local/bin/ecl`   | **197/197** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
 | CCL   | `/opt/local/bin/ccl64` | **197/197** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
-| ABCL  | `/opt/local/bin/abcl`  | **38/84**   | Broken at construction: `make-instance` has no primary methods for the structs. |
+| ABCL  | `/opt/local/bin/abcl`  | **197/197** | Green — Epic D landed (`dcac864`): `defstruct` → `defclass`; the `make-instance`-on-`STRUCTURE-OBJECT` failure is gone. |
 
-- **SBCL/ECL/CCL: 0 FAILED, 0 ERRORED.** All three green at 197/197. Since the
+- **SBCL/ECL/CCL/ABCL: 0 FAILED, 0 ERRORED.** All four green at 197/197. Since the
   152/152 baseline, four reviewed-and-committed change sets landed (each with
   regression tests, each verified to fail against the pre-change source):
   `17de4d0` (column-length-mismatch report + print-object tag), `c620b43`
@@ -85,10 +85,10 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   helper, `C7` `#+NIL` dropped. `#:aggregate` is no longer gated.
 - **`tv-length`/`tv-coerce` are defined** (`types.lisp`), so the older
   "exported but undefined" note is resolved.
-- **ABCL is not green.** ABCL fails struct construction outright —
-  `make-instance` has no primary methods, the ECL-era restriction the
-  `%make-*` no-arg-`make-instance` pattern works around on SBCL/ECL/CCL but not
-  on ABCL. It is deferred.
+- **ABCL is green (Epic D landed, `dcac864`).** The four `defstruct`s are now
+  plain `defclass`es. ABCL's `make-instance` has no method for
+  `STRUCTURE-OBJECT`, so the old structs could not be instantiated (38/84);
+  with `defclass` they construct normally — 197/197. See `ABCL.md`.
 - **D-NAMING conversion is landed** (this change set): `coerce-name` is
   strings-only (symbols error), `row` is renamed to `df-row` (M6), Q2 is
   moot, and the tests/demo/docs are converted. Suite is 197/197 on
@@ -109,10 +109,11 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL, ECL and CCL are all green (**197/197**).
-> **ABCL is broken** at struct construction (`make-instance` has no
-> primary methods); deferred. Verification runs on **SBCL** as the reference;
-> ECL and CCL are second/third green targets.
+> **Status today:** SBCL, ECL, CCL and ABCL are all green (**197/197**).
+> Epic D landed (`dcac864`): the `defstruct`s are now `defclass`es, which
+> fixes ABCL's `make-instance`-on-`STRUCTURE-OBJECT` failure. Verification
+> runs on **SBCL** as the reference; ECL, CCL and ABCL are the other green
+> targets.
 
 Run the full test suite (sets process exit status 0 on success, non-zero on
 failure):
@@ -239,11 +240,15 @@ tests. All four are committed.
   string-only name-building (`format nil "~A-~A" …`), per-column `fun` resolution
   (`resolve-agg-fun`, default `:mean` for absent columns), a clean `agg-token`
   naming helper, and NA-aware type inference (`make-column` infers from
-  non-missing values). SBCL/ECL/CCL green at **197/197**; ABCL is broken at
-  construction (deferred). Since then: `17de4d0` (error-report + print-object
+  non-missing values). Since then: `17de4d0` (error-report + print-object
   fixes), `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind`
   target validation), `2298f71` (lossless NA export + `:na-mask`
   reconstruction) — each with a regression test.
+- **Epic D is landed** (`dcac864`) — the four `defstruct`s (`typed-vector`,
+  `column`, `data-frame`, `grouping`) are now plain `defclass`es, which fixes
+  ABCL (its `make-instance` has no method for `STRUCTURE-OBJECT`); the suite is
+  197/197 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` use `slot-value`; the
+  `(:constructor nil)` workaround is gone. See `ABCL.md`.
 - **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)
@@ -339,13 +344,13 @@ govern how changes are proposed, reviewed, and verified.
   explicit stream instead — `(make-string-output-stream)` +
   `get-output-stream-string` — and pass the stream explicitly to
   `print`/`princ`/`print-data-frame` (this is what the print tests do).
-- **No `while`, no `loop`, no `t`-in-lambda-list, no `defstruct` slot options**
+- **No `while`, no `loop`, no `t`-in-lambda-list, no `defclass` slot options**
   (see *Portability caveats*).
 
 ## Coding conventions
 
 - **Every public function gets a one-line docstring** (the string in the
-  `defun`/`defmethod`/`defstruct` form). Match the existing terse, declarative
+  `defun`/`defmethod`/`defclass` form). Match the existing terse, declarative
   style (e.g. "Return a new frame containing only the named columns of DF.").
 - **File headers** are `;;;; path/name.lisp` followed by a prose comment on the
   module's purpose. Keep them.
@@ -371,10 +376,10 @@ govern how changes are proposed, reviewed, and verified.
   spaces as two). Caveat: whitespace **inside string literals** *is* significant
   (`"a b"` ≠ `"ab"`) — that affects string content, not token matching.
 - **Do not bind `T` or `NIL` as ordinary variables.** See *Common gotchas*.
-- **Construction style:** build structs with a **no-arg `make-instance` plus
-  `setf` on `slot-value`** (via the `%make-*` helpers in `types.lisp` /
-  `column.lisp` / `dataframe.lisp`). Do **not** use keyword initargs — they are
-  rejected on ECL.
+- **Construction style:** build class instances with a **no-arg `make-instance`
+  plus `setf` on `slot-value`** (via the `%make-*` helpers in `types.lisp` /
+  `column.lisp` / `dataframe.lisp` / `verbs.lisp`). Do **not** use keyword
+  initargs — they are rejected on ECL.
 - **Immutability**: verbs return **new** data frames; they must not mutate the
   input frame or its columns. This holds for `cbind` too: it accumulates its
   result in a local list and builds a fresh frame (copy-on-modify), never
@@ -392,11 +397,12 @@ govern how changes are proposed, reviewed, and verified.
 The code targets the MacPorts **ECL** and **SBCL** builds used in this
 environment and deliberately avoids several features:
 
-- **No `defstruct` slot options** (`:accessor`, `:type`, `:initform`,
-  `:readers`, `:writers`, …). They are not accepted by every build, so structs
-  are plain and accessors are hand-written with `slot-value` / `setf`
-  (see `column.lisp`, `dataframe.lisp`, `verbs.lisp`). If you add a struct,
-  add hand-written accessors too.
+- **Plain `defclass` slots, hand-written accessors.** The four types
+  (`typed-vector`, `column`, `data-frame`, `grouping`) are plain `defclass`es
+  with **no slot options** (`:accessor`, `:initarg`, `:initform`, …) — those are
+  not verified on every build (ECL/ABCL). Accessors are hand-written with
+  `slot-value` / `setf` (see `column.lisp`, `dataframe.lisp`, `verbs.lisp`). If
+  you add a type, add hand-written accessors too.
 - **No `loop` macro** (ECL's `loop` is limited; its `when … thereis` is
   rejected). Use standard sequence/list forms (`dotimes`, `dolist`, `mapcar`,
   `reduce`, `maphash`).
@@ -440,7 +446,11 @@ therefore `(tv-make :object 0 nil)`. There are no 1- or 2-arg forms.
 `src/*.fas` (ECL) and `src/*.fasl` (SBCL) are **compiled output, not source**.
 A `.gitignore` now excludes `*.fas` / `*.fasl` (and a few other artifact
 extensions); delete stale `.fas`/`.fasl` before a build if a source file fails
-to recompile.
+to recompile. **SBCL also caches fasls under `~/.cache/common-lisp/`** (ASDF's
+output directory), which the `cl_test_matrix` cleaner does *not* purge — after a
+*class-structure* change (e.g. `defstruct` → `defclass`) a stale cached fasl can
+signal "attempt to redefine the … class … incompatibly"; purge
+`~/.cache/common-lisp/sbcl-*/…/cl-dataframe/` as well.
 
 ## Where to look first
 

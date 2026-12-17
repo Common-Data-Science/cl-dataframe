@@ -5,7 +5,7 @@ the user. A "recommendation" is *only* a suggestion to anchor the discussion, no
 an assumption. This file tracks the *design* of future work; the *current build
 state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-**Current base (high level, as of the A.5 landing):**
+**Current base (high level, as of the Epic D landing):**
 
 - **Epic A is landed through A.5** (committed: `4c209d8` partial + `493e0be`
   `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
@@ -24,13 +24,13 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL and CCL **197/197, 0 FAILED, 0 ERRORED** — green.
-  Since the 152/152 baseline: `17de4d0` (error-report + print-object fixes),
-  `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
-  validation), `2298f71` (lossless NA export + `:na-mask` reconstruction — see
-  M5), each with a regression test. ABCL is **38/84** — broken at
-  construction (`make-instance` has no primary methods); deferred as
-  **Epic D** (see below). The earlier
+- **Test status:** SBCL, ECL, CCL and ABCL **197/197, 0 FAILED, 0 ERRORED** —
+  green. Since the 152/152 baseline: `17de4d0` (error-report + print-object
+  fixes), `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind`
+  target validation), `2298f71` (lossless NA export + `:na-mask`
+  reconstruction — see M5), each with a regression test. ABCL was **38/84** —
+  broken at construction (`make-instance` has no primary methods); **fixed by
+  Epic D** (`dcac864`, `defstruct` → `defclass`; see below). The earlier
   `CBIND` / `MUTATE/REPLACE` / `MUTATE/ADD-AND-REPLACE` errors are all
   resolved.
 - `tv-length` / `tv-coerce` are now **defined** (`types.lisp`); the earlier
@@ -237,32 +237,28 @@ open questions when picked up:
 
 ---
 
-## Epic D — ABCL support  **(DEFERRED — future epic)**
+## Epic D — ABCL support  ✅ DONE (landed)
 
-DECIDED: ABCL support is named **Epic D**. Current state: the suite is
-**38/84** on ABCL — broken at struct construction outright (`make-instance`
-has no primary methods for the structs; the `%make-*` no-arg-`make-instance`
-plus `setf`-on-`slot-value` pattern that works around the ECL-era restriction
-on SBCL/ECL/CCL does not work on ABCL). SBCL/ECL/CCL are green (197/197), so
-this is an implementation-compatibility epic, not a feature epic.
+DECIDED: ABCL support is named **Epic D**. **LANDED (`dcac864`):** the four
+`defstruct`s (`typed-vector`, `column`, `data-frame`, `grouping`) are now plain
+`defclass`es. ABCL's `make-instance` has no method for `STRUCTURE-OBJECT`, so
+the old structs could not be instantiated (the suite was **38/84**); with
+`defclass` they construct normally and the suite is **197/197** on
+SBCL/ECL/CCL/ABCL. This was an implementation-compatibility epic, not a
+feature epic. Root cause + spike: `ABCL.md`.
 
-Open questions when it is picked up:
-- **D1. Construction strategy.** Replace the no-arg-`make-instance` pattern
-  with something ABCL accepts (e.g. the generated `make-column`/`make-data-frame`
-  constructors with positional args, a per-implementation `#+` gate, or a
-  small portability shim), or fix whatever makes ABCL reject the current form.
-- **D2. Scope.** Full 197/197 parity on ABCL, or a documented subset?
-- **D3. `loop`/predicate caveats.** Audit the portability rules (no `loop`,
-  no `while`, hand-written accessors) for anything that is ABCL-specific
-  rather than ECL-specific, so the caveats in `AGENTS.md` stay truthful.
-- **Spike status (done).** The D1 spike has been run; its findings and the
-  verified `defclass` fix direction are recorded in **`ABCL.md`**. D1 is
-  effectively answered — `defclass` + no-arg `make-instance` + `setf`
-  on `slot-value` is the least-invasive pattern, verified green on
-  SBCL/ECL/CCL/ABCL in a standalone spike. D2/D3 remain open.
-- *Recommendation for when resumed: D1 first with a small spike (one struct,
-  one constructor form) on `abcl --load tests/run.lisp`, then choose the
-  least-invasive pattern that keeps SBCL/ECL/CCL green.*
+Resolution:
+- **D1. Construction strategy.** RESOLVED → `defclass` + no-arg `make-instance`
+  + `setf` on `slot-value` (the `%make-*` pattern, unchanged). The spike
+  (`ABCL.md`) found ABCL's `make-instance` has no method for `STRUCTURE-OBJECT`;
+  `defclass` instances construct normally. Landed in `dcac864`.
+- **D2. Scope.** RESOLVED → full 197/197 parity on ABCL (achieved; one
+  mechanical change, no documented subset).
+- **D3. `loop`/predicate caveats.** RESOLVED → the spike found no ABCL-specific
+  violation beyond `make-instance`; the `AGENTS.md` portability caveats are
+  updated for the `defclass` conversion (plain slots, hand-written accessors).
+- **Spike status (done).** Findings + verified fix direction in **`ABCL.md`**;
+  the conversion is landed and the matrix is green on all four impls.
 
 ---
 
@@ -370,12 +366,12 @@ Open questions when it is picked up:
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
    gated tests. ✅ DONE.
 3. **Epic D** (ABCL support) — implementation compatibility; independent of
-   the name/label work. ⏸ DEFERRED (named). Spike findings in `ABCL.md`;
-   D1 answered (defclass).
+   the name/label work. ✅ DONE (`dcac864`): `defstruct` → `defclass`; ABCL
+   197/197. Findings in `ABCL.md`.
 4. **Epic F** (CLOS verbs: generic functions over classes) — superstructure
    on Epic D's defclass foundation. ⏸ OPEN (named).
 5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, F1–F8
-before implementing.** (Q1–Q8, C1–C7, M1–M3 & M5–M6 are resolved;
-see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)
+**Awaiting decisions on Q9, Q10, B1–B5, E1–E4, F1–F8
+before implementing.** (Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved;
+see A.1–A.5, Epic C, Epic D, and D-SCOPE/D-NAMING above.)
