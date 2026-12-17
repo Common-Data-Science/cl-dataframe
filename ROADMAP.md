@@ -55,7 +55,7 @@ Lisp package) still open.
 - **D-NAMING — strings only; symbols are out.** Column/frame names are
 **strings**; the lenient symbol coercion (`coerce-name` accepting symbols) is
 a pre-1.0 crutch and should be converted away ("convert hard"). No backwards
-compatibility is required until **1.0.0** (we are at **0.1.0**), so breaking
+compatibility is required until **1.0.0** (we are at **0.2.0**), so breaking
 changes are allowed now. This resolves **Q3** (lenient coercion is a migration
 crutch, not permanent), **M2** (break, don't coerce — the 1.0.0 line is the
 compat boundary), and unblocks **M6** (the `row` → `df-row` rename is now
@@ -333,7 +333,7 @@ Open questions when it is picked up:
   ships as one release; positional access is kept in Epic A for the core
   `df-column` accessors. Wider verb coverage can be a follow-on.
 - **M2. Backward-compat policy.** RESOLVED → break, don't coerce: no backwards
-  compatibility is required until 1.0.0 (we are at 0.1.0). See D-NAMING.
+  compatibility is required until 1.0.0 (we are at 0.2.0). See D-NAMING.
 - **M3. Documentation.** RESOLVED → done with the D-NAMING conversion
   (`4b89563`): `AGENTS.md` conventions/Current state, `SKILLS.md` and
   `examples/demo.lisp` all describe/uses the strings-only model; `README.md`
