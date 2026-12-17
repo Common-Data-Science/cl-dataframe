@@ -324,7 +324,31 @@ Open questions when it is picked up:
 
 - *Recommendation for when resumed: F6 first — Epic D (defclass) is the
   foundation and the ABCL fix; Epic F (generic verbs) is the superstructure.
-  Resolve F1–F8, then convert one verb at a time.*
+  Resolve F1–F8 and Q9/Q10 (see the checklist below), then convert one verb
+  at a time.*
+
+### Epic F decision checklist (resolve before implementing)
+
+All items are **OPEN**. Resolve each with the user before converting any
+verb; the spike (F3/F4 evidence) is the first concrete step.
+
+| # | Decision | Recommendation | Evidence / notes |
+|---|----------|----------------|------------------|
+| F1 | Scope of genericization | **All 13 public verbs** (`select`, `drop-columns`, `rename-columns`, `add-column`, `mutate`, `filter`, `slice`, `head`, `tail`, `rbind`, `cbind`, `group-by`, `aggregate`) — a partial genericization is a confusing half-state. | Public call syntax `(select df "x")` is unchanged. |
+| F2 | Internal helpers | **Stay plain functions** — `df-copy-column`, `df-subset-rows`, `concatenate-columns`, `column-from-producer`, `rbind-target-columns`. Not public, no dispatch need, and per-row/per-element hot paths where dispatch overhead is wasted. | Keeps the conversion focused on the public verb set. |
+| F3 | Accessors | **Decide after a portability spike** — try `:reader`/`:accessor` slots on ECL/ABCL; if they construct and work, adopt them; otherwise keep the hand-written `slot-value` accessors. Do **not** adopt slot options blind. | Spike must cover all four impls; the ABCL `make-instance` failure is the cautionary tale. |
+| F4 | Construction | **Verify `:initarg` + `make-instance` on ECL/ABCL first** (the ECL caveat was about *structs*, not defclass initargs). If it works, adopt initargs and drop `%make-*`; otherwise keep the `%make-*` no-arg + `setf` pattern. | Spike must cover all four impls; do not assume. |
+| F5 | Extensibility contract | **Public API** — document "users may subclass `data-frame` and add methods" and add a subclass test. The whole point of Epic F is extensibility; an undocumented contract is a footgun. | Documentation + one FiveAM test in `tests/dataframe-tests.lisp`. |
+| F6 | Sequencing vs Epic D | **Already satisfied** — Epic D (defclass) landed first (`dcac864`, ABCL green). Epic F is purely the superstructure. | No further action. |
+| F7 | Dispatch sites | **Stay as-is inside the methods** — the `rbind`/`filter`/`cbind` internal `typep`/`cond` ladders (`rbind-target-columns`, the function-vs-mask branch in `filter`, the column/cons/sequence branch in `cbind`) are internal implementation details, not dispatch points. | Do not over-engineer specialization. |
+| F8 | Portability gate | **Convert one verb at a time, each verified against the 4-impl matrix** (SBCL/ECL/CCL/ABCL) before landing. `defgeneric`/`defmethod` is ANSI but ECL's and ABCL's CLOS both have sharp edges. | Start with `select` as the proof-of-concept. |
+| Q9 | Print header format | **Keep `"NAME (TYPE)"`** — no upcasing, no format change. | Current code already matches; no change needed. |
+| Q10 | Fixture name casing | **Keep the keyword fixture** `(:name :group :height)` — no change. | Current code already matches; no change needed. |
+
+**First concrete step:** a proof-of-concept spike — convert `select` to
+`defgeneric` + `defmethod` (one method, the default frame), verify the
+4-impl matrix is green, and use that evidence to resolve F3/F4. Only then
+convert the remaining verbs, one at a time.
 
 ---
 
@@ -374,7 +398,8 @@ Open questions when it is picked up:
 5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
 6. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
 
-**Awaiting decisions on Q9, Q10, F1–F8 before implementing Epic F.** B1–B5
-and E1–E4 remain open but deferred until the corresponding epics are un-parked.
+**Awaiting decisions on Q9, Q10, F1–F8 before implementing Epic F** (see the
+Epic F decision checklist above). B1–B5 and E1–E4 remain open but deferred
+until the corresponding epics are un-parked.
 (Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved; see A.1–A.5, Epic C,
 Epic D, and D-SCOPE/D-NAMING above.)
