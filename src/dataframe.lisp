@@ -6,14 +6,14 @@
 
 (in-package #:cl-dataframe)
 
-(defstruct data-frame
-  (:constructor nil)
-  (columns nil)
-  (names nil))
+(defclass data-frame ()
+  ((columns)
+   (names)))
 
-;; :constructor nil suppresses the auto-generated MAKE-DATA-FRAME constructor,
-;; which would collide with the hand-written (defun make-data-frame ...).
-;; Instances are built with (make-instance 'data-frame) plus setf on slot-value
+;; A defclass generates no constructor, so the hand-written (defun
+;; make-data-frame ...) cannot collide with one (the defstruct-era
+;; (:constructor nil) workaround is no longer needed). Instances are built
+;; with (make-instance 'data-frame) plus setf on slot-value.
 
 ;;; Accessors (hand-written; :accessor is not portable in this environment).
 (defun df-columns (df) (slot-value df 'columns))
@@ -71,9 +71,9 @@ same length."
                :lengths (cdr offender)
                :column (car offender))))))
 
-;; This build rejects keyword initargs on structure instances and does not
-;; accept defstruct slot options, so we build each struct with a no-arg
-;; make-instance followed by setf on slot-value.
+;; The slots are kept plain (no defclass slot options); each instance is
+;; built with a no-arg make-instance plus setf on slot-value (the %make-*
+;; helpers), with hand-written accessors, for portability.
 
 (defun %make-data-frame (columns &optional names)
   "Build a DATA-FRAME with the given COLUMNS and optional pre-computed

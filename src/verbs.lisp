@@ -315,19 +315,19 @@ frame; DF and its columns are not modified (copy-on-modify)."
 ;;; Grouping and aggregation
 ;;;
 
-(defstruct grouping
-  (keys nil)   ; key column names (strings)
-  (df nil)
-  (groups nil)) ; (KEY-VECTOR . ROW-INDICES)
+(defclass grouping ()
+  ((keys)     ; key column names (strings)
+   (df)
+   (groups))) ; (KEY-VECTOR . ROW-INDICES)
 
 ;;; Accessors (hand-written).
 (defun grouping-keys (g) (slot-value g 'keys))
 (defun grouping-df (g) (slot-value g 'df))
 (defun grouping-groups (g) (slot-value g 'groups))
 
-;; This build rejects keyword initargs on structure instances and does not
-;; accept defstruct slot options, so we build each struct with a no-arg
-;; make-instance followed by setf on slot-value.
+;; The slots are kept plain (no defclass slot options); each instance is
+;; built with a no-arg make-instance plus setf on slot-value (the %make-*
+;; helpers), with hand-written accessors, for portability.
 
 (defun %make-grouping (keys df groups)
   "Build a GROUPING with the given KEYS, DF, and GROUPS. No-arg

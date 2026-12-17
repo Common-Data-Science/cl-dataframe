@@ -80,9 +80,9 @@ types through etype-spec, which is not available in this build.)"
 ;;; It does NOT track nulls on its own; null handling lives on the column,
 ;;; where a mask vector records which positions are "NA" (R-style missing).
 
-(defstruct typed-vector
-  (data #())
-  (element-type t))
+(defclass typed-vector ()
+  ((data)
+   (element-type)))
 
 ;;; Portable character / single-float predicates. The non-standard predicates
 ;;; `charp` and `single-float-p` are not available in every implementation,
@@ -94,10 +94,10 @@ types through etype-spec, which is not available in this build.)"
 (defun is-single-float (x)
   (and (floatp x) (typep x 'single-float)))
 
-;;; This build rejects keyword initargs on structure instances and does not
-;;; accept defstruct slot options, so we build each struct with a no-arg
-;;; make-instance followed by setf on slot-value. This file's typed-vector
-;;; gets its own helper; the other structs get theirs in their own files.
+;;; The slots are kept plain (no defclass slot options); each instance is
+;;; built with a no-arg make-instance plus setf on slot-value (the %make-*
+;;; helpers), with hand-written accessors, for portability. This file's
+;;; typed-vector gets its own helper; the others in their own files.
 
 (defun %make-typed-vector (data element-type)
   "Build a typed vector holding DATA with the given ELEMENT-TYPE. No-arg
@@ -138,11 +138,11 @@ every other type. An empty vector is therefore (tv-make :object 0 nil)."
 
 (defun tv-data (tv)
   "Return the underlying vector of a typed vector."
-  (typed-vector-data tv))
+  (slot-value tv 'data))
 
 (defun tv-type (tv)
   "Return the declared element type of a typed vector."
-  (typed-vector-element-type tv))
+  (slot-value tv 'element-type))
 
 (defun tv-length (tv)
   "Return the length (number of elements) of the underlying vector of typed

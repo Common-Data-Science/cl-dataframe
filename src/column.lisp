@@ -27,17 +27,16 @@ type already rules out NIL.")
 ;;;               length.
 ;;;   NA-MASK   - NIL, or a bit vector the same length as DATA in which a 1
 ;;;               marks an NA position.
-;;; :constructor nil suppresses the auto-generated MAKE-COLUMN constructor, which
-;;; would otherwise collide with the hand-written (defun make-column ...) below.
-;;; (ECL crashes at image init on that collision: "Not a valid function name".)
-;;; We never call the generated constructor: instances are built with
+;;; A defclass generates no constructor, so the hand-written (defun make-column
+;;; ...) below cannot collide with one. (The defstruct-era (:constructor nil)
+;;; workaround — ECL crashed at image init on that collision, "Not a valid
+;;; function name" — is no longer needed.) Instances are built with
 ;;; (make-instance 'column) plus setf on slot-value (see %make-column).
-(defstruct column
-  (:constructor nil)
-  (name nil)
-  (type :object)
-  (data #())
-  (na-mask nil))
+(defclass column ()
+  ((name)
+   (type)
+   (data)
+   (na-mask)))
 
 ;;; Accessors (hand-written, since :accessor is not portable here).
 (defun col-name (c)  (slot-value c 'name))
@@ -80,9 +79,9 @@ compatibility is required until 1.0.0). Names are compared case-sensitively
 ;;; Construction
 ;;;
 
-;; This build rejects keyword initargs on structure instances and does not
-;; accept defstruct slot options, so we build each struct with a no-arg
-;; make-instance followed by setf on slot-value.
+;; The slots are kept plain (no defclass slot options); each instance is
+;; built with a no-arg make-instance plus setf on slot-value (the %make-*
+;; helpers), with hand-written accessors, for portability.
 
 (defun %column-initial-element (element-type)
   "Return a value legal as an element of a vector of ELEMENT-TYPE. Used only
