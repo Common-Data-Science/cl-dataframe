@@ -61,12 +61,14 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **197/197** | Green — primary; verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | **197/197** | Green — builds `src/verbs.lisp` and passes the full verb suite. |
-| CCL   | `/opt/local/bin/ccl64` | **197/197** | Green — `GROUP-BY` ordering is deterministic (`e2df5c7`). |
-| ABCL  | `/opt/local/bin/abcl`  | **197/197** | Green — Epic D landed (`dcac864`): `defstruct` → `defclass`; the `make-instance`-on-`STRUCTURE-OBJECT` failure is gone. |
+| SBCL  | `/opt/local/bin/sbcl`  | **200/200** | Green — primary; Epic F first version (13 verbs → `defgeneric`/`defmethod`), verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
+| CCL   | `/opt/local/bin/ccl64` | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
+| ABCL  | `/opt/local/bin/abcl`  | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
 
-- **SBCL/ECL/CCL/ABCL: 0 FAILED, 0 ERRORED.** All four green at 197/197. Since the
+- **SBCL: 0 FAILED, 0 ERRORED (200/200).** ECL/CCL/ABCL are **not tested** for the
+  Epic F first version (SBCL-only, user-approved deviation from the F8 4-impl
+  gate); their last green run was 197/197 pre-Epic-F. Since the
   152/152 baseline, four reviewed-and-committed change sets landed (each with
   regression tests, each verified to fail against the pre-change source):
   `17de4d0` (column-length-mismatch report + print-object tag), `c620b43`
@@ -109,11 +111,10 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL, ECL, CCL and ABCL are all green (**197/197**).
-> Epic D landed (`dcac864`): the `defstruct`s are now `defclass`es, which
-> fixes ABCL's `make-instance`-on-`STRUCTURE-OBJECT` failure. Verification
-> runs on **SBCL** as the reference; ECL, CCL and ABCL are the other green
-> targets.
+> **Status today:** SBCL is green at **200/200** (Epic F first version).
+> ECL/CCL/ABCL are **untested** for that version (SBCL-only, user-approved
+> deviation); their last green run was 197/197 pre-Epic-F. Verification
+> runs on **SBCL** as the reference.
 
 Run the full test suite (sets process exit status 0 on success, non-zero on
 failure):
@@ -249,6 +250,16 @@ tests. All four are committed.
   ABCL (its `make-instance` has no method for `STRUCTURE-OBJECT`); the suite is
   197/197 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` use `slot-value`; the
   `(:constructor nil)` workaround is gone. See `ABCL.md`.
+- **Epic F (first version) is landed** — the 13 public verbs (`select`,
+  `drop-columns`, `rename-columns`, `add-column`, `mutate`, `filter`, `slice`,
+  `head`, `tail`, `rbind`, `cbind`, `group-by`, `aggregate`) are now `defgeneric`s
+  with default methods on the plain `data-frame` class. Public call syntax is
+  unchanged; internal helpers (`df-copy-column`, `df-subset-rows`,
+  `concatenate-columns`, `column-from-producer`, `rbind-target-columns`) stay
+  plain functions. Extensibility is public API: users may subclass
+  `data-frame` and add methods (see `README.md`, and the
+  `extensibility/subclass-adds-method` test). **SBCL-only testing for this
+  version** — the 4-impl matrix gate applies once the first version lands.
 - **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)

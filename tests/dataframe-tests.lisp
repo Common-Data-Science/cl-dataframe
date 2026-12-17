@@ -772,3 +772,33 @@ as-is."
   (is (equal "NAME" (cl-dataframe::coerce-name "NAME")))
   ;; The exported accessor is df-row now (M6), not row.
   (is (equal '("a" 1 10.0d0) (df-row (iris-frame) 0))))
+
+;;; --------------------------------------------------------------------------
+;;; CLOS verbs: extensibility (Epic F, F5)
+;;;
+;;; The 13 public verbs are generic functions. A user-defined subclass of
+;;; data-frame may add its own method on a verb — the extension point the
+;;; epic exists to provide. The marker column makes the dispatch observable:
+;;; if the subclass method is used, the output has a SUBCLASS column; the
+;;; default method would not.
+
+(defclass subclass-marker-frame (data-frame) ())
+
+(defmethod select ((df subclass-marker-frame) &rest names)
+  (let ((out (make-data-frame
+              (mapcar #'(lambda (nm) (df-column df nm)) names))))
+    (add-column out "SUBCLASS" #'(lambda (i) "marker"))))
+
+(test extensibility/subclass-adds-method
+  (let* ((base (iris-frame))
+         (df (make-instance 'subclass-marker-frame)))
+    ;; Slot names are not exported; qualify them (the tests already reach
+    ;; into internals with the cl-dataframe:: prefix).
+    (setf (slot-value df 'cl-dataframe::columns) (df-columns base)
+          (slot-value df 'cl-dataframe::names) (df-names base))
+    (let ((out (select df "HEIGHT")))
+      ;; Dispatch went to the subclass method: the marker column is present.
+      (is (equal '("HEIGHT" "SUBCLASS") (df-names out)))
+      (is (equal "marker" (col-ref (df-column out "SUBCLASS") 0)))
+      ;; The selected column survives.
+      (is (equal 10.0d0 (col-ref (df-column out "HEIGHT") 0))))))

@@ -89,19 +89,28 @@ type and its NA mask."
 ;;; Selection
 ;;;
 
-(defun select (df &rest names)
-  "Return a new frame containing only the named columns of DF, in the order
-given. Names may be symbols or strings."
+(defgeneric select (df &rest names)
+  (:documentation
+   "Return a new frame containing only the named columns of DF, in the order
+given. Names may be symbols or strings."))
+
+(defmethod select ((df data-frame) &rest names)
   (make-data-frame (mapcar #'(lambda (nm) (df-column df nm)) names)))
 
-(defun drop-columns (df &rest names)
-  "Return a new frame with the named columns removed."
+(defgeneric drop-columns (df &rest names)
+  (:documentation
+   "Return a new frame with the named columns removed."))
+
+(defmethod drop-columns ((df data-frame) &rest names)
   (df-without-columns df names))
 
-(defun rename-columns (df &rest pairs)
-  "Rename columns in DF. PAIRS is a flat list (OLD NEW OLD NEW ...); each OLD
+(defgeneric rename-columns (df &rest pairs)
+  (:documentation
+   "Rename columns in DF. PAIRS is a flat list (OLD NEW OLD NEW ...); each OLD
 and NEW may be a symbol or a string. Returns a new frame; the input frame and
-its columns are not modified."
+its columns are not modified."))
+
+(defmethod rename-columns ((df data-frame) &rest pairs)
   (make-data-frame
    (mapcar #'(lambda (col)
                (let ((nn (find-rename pairs (col-name col))))
@@ -134,16 +143,22 @@ function of the row index) and optional TYPE."
            (make-column name producer :type type)
            (make-column name producer))))))
 
-(defun add-column (df name producer &key type)
-  "Return a new frame with an additional column NAME, produced by PRODUCER (a
-sequence or a function of the row index)."
+(defgeneric add-column (df name producer &key type)
+  (:documentation
+   "Return a new frame with an additional column NAME, produced by PRODUCER (a
+sequence or a function of the row index)."))
+
+(defmethod add-column ((df data-frame) name producer &key type)
   (df-with-column df (column-from-producer df name producer :type type)))
 
-(defun mutate (df &rest pairs)
-  "Add or replace columns in DF. Each PAIR is (NAME PRODUCER); PRODUCER is a
+(defgeneric mutate (df &rest pairs)
+  (:documentation
+   "Add or replace columns in DF. Each PAIR is (NAME PRODUCER); PRODUCER is a
 sequence or a function of the row index. A new value for an existing column
 replaces it; otherwise the column is appended. The input frame and its columns
-are not modified; a new frame is returned."
+are not modified; a new frame is returned."))
+
+(defmethod mutate ((df data-frame) &rest pairs)
   (let* ((cols (copy-list (df-columns df))))
     (do ((p pairs (cddr p)))
         ((null p))
@@ -162,10 +177,13 @@ are not modified; a new frame is returned."
 ;;; Row selection
 ;;;
 
-(defun slice (df &rest indices)
-  "Return a new frame containing the rows at the given INDICES. A single
+(defgeneric slice (df &rest indices)
+  (:documentation
+   "Return a new frame containing the rows at the given INDICES. A single
 sequence argument is treated as the index sequence; otherwise all args are
-individual index integers."
+individual index integers."))
+
+(defmethod slice ((df data-frame) &rest indices)
   (let ((indices
          (if (and (= (length indices) 1)
                   (sequencep (car indices)))
@@ -173,24 +191,33 @@ individual index integers."
              indices)))
     (df-subset-rows df (coerce indices 'list))))
 
-(defun head (df &optional (n 5))
-  "Return the first N rows of DF."
+(defgeneric head (df &optional n)
+  (:documentation
+   "Return the first N rows of DF."))
+
+(defmethod head ((df data-frame) &optional (n 5))
   (df-subset-rows df (iota (min n (df-row-count df)))))
 
-(defun tail (df &optional (n 5))
-  "Return the last N rows of DF."
+(defgeneric tail (df &optional n)
+  (:documentation
+   "Return the last N rows of DF."))
+
+(defmethod tail ((df data-frame) &optional (n 5))
   (let ((rc (df-row-count df)))
     (df-subset-rows df (iota-from (max 0 (- rc n)) rc))))
 
-(defun filter (df pred-or-mask)
-  "Return a new frame with the rows for which PRED-OR-MASK is true. PRED-OR-MASK
+(defgeneric filter (df pred-or-mask)
+  (:documentation
+   "Return a new frame with the rows for which PRED-OR-MASK is true. PRED-OR-MASK
 may be:
   - a function of the row (a list of the row's values, in column order);
     NOTE: the function path rebuilds the row list per row — O(rows x cols)
     allocation — which is fine at this library's scale but worth revisiting
     if frames grow large;
   - a boolean sequence (list, vector, or bit vector) the same length as the
-    frame, truthiness selecting rows."
+    frame, truthiness selecting rows."))
+
+(defmethod filter ((df data-frame) pred-or-mask)
   (let ((n (df-row-count df))
         (out nil))
     (if (functionp pred-or-mask)
@@ -244,11 +271,14 @@ or sequences; sequences are named by position)."
      (error "rbind: target must be a data frame or a list of columns, got ~A"
             tgt))))
 
-(defun rbind (df &rest more)
-  "Stack more frames below DF row-wise. Each element of MORE is a data frame
+(defgeneric rbind (df &rest more)
+  (:documentation
+   "Stack more frames below DF row-wise. Each element of MORE is a data frame
 (or a list of columns) with the same columns as DF, in the same order; a
 target whose shape or names disagree with DF signals a clear error. Returns
-a new frame."
+a new frame."))
+
+(defmethod rbind ((df data-frame) &rest more)
   (let ((names (df-names df)))
     ;; Normalise each target to a list of columns aligned with DF's names,
     ;; validating shape and names up front (rbind-target-columns), so a
@@ -291,10 +321,13 @@ column of length equal to their total length, preserving NAs."
                   vec
                   (if (any-nonzero mask) mask nil))))
 
-(defun cbind (df &rest cols)
-  "Bind more columns to DF column-wise. Each element of COLS is a column, a
+(defgeneric cbind (df &rest cols)
+  (:documentation
+   "Bind more columns to DF column-wise. Each element of COLS is a column, a
 sequence (named COL-1, COL-2, ...), or a (NAME . SEQUENCE) cons. Returns a NEW
-frame; DF and its columns are not modified (copy-on-modify)."
+frame; DF and its columns are not modified (copy-on-modify)."))
+
+(defmethod cbind ((df data-frame) &rest cols)
   ;; Accumulate the new column list in a local ACC built with APPEND
   ;; (which copies, never mutating its inputs), so the input frame and its
   ;; columns stay intact. The original frame DF is only read, never setf'd.
@@ -338,9 +371,12 @@ make-instance plus setf on slot-value, as above."
           (slot-value g 'groups) groups)
     g))
 
-(defun group-by (df &rest keys)
-  "Partition DF into groups by the values of the named KEY columns. Returns a
-GROUPING object. Groups are returned in first-seen key order."
+(defgeneric group-by (df &rest keys)
+  (:documentation
+   "Partition DF into groups by the values of the named KEY columns. Returns a
+GROUPING object. Groups are returned in first-seen key order."))
+
+(defmethod group-by ((df data-frame) &rest keys)
   (let* ((key-names (mapcar #'coerce-name keys))
          (key-cols (mapcar #'(lambda (kn) (df-column df kn)) key-names))
          (n (df-row-count df))
@@ -444,13 +480,16 @@ invariant (one function per keyword); see the note there."
               *aggregations*)
     token))
 
-(defun aggregate (df keys &key (fun :mean) (columns nil columns-p))
-  "Aggregate DF by KEY columns. FUN is an aggregation keyword (:count :sum
+(defgeneric aggregate (df keys &key fun columns)
+  (:documentation
+   "Aggregate DF by KEY columns. FUN is an aggregation keyword (:count :sum
 :mean :min :max), a function, or a hash table mapping target column names to
 a keyword/function. Aggregation is applied to the non-key columns named by
 COLUMNS, or, when COLUMNS is not given, to every non-key numeric column.
 Returns a new frame with one row per group: the key columns followed by the
-aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."
+aggregated columns (named <COLUMN>-<FUN>). NAs are ignored."))
+
+(defmethod aggregate ((df data-frame) keys &key (fun :mean) (columns nil columns-p))
   (let* ((g (group-by df keys))
          (df-cols (df-columns df))
          (key-names (grouping-keys g))
