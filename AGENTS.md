@@ -26,7 +26,7 @@ spirit of R data frames: an ordered list of equal-length *typed columns*
 cl-dataframe.asd          System definition (src/ + tests/ systems).
 ROADMAP.md                Open design questions and future epics.
 SKILLS.md                 Reusable step-by-step recipes.
-slime-ex.lisp             Experimentation file for SLIME.
+demo-data-sci-ex.lisp     Scratch/experimentation file for data-sci work in SLIME.
 .gitignore                Excludes *.fas / *.fasl and other artifacts.
 src/
   package.lisp            Package definition (defpackage cl-dataframe / cdf).
