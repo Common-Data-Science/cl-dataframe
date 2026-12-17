@@ -22,17 +22,6 @@ checklist, not prose.
 
 ---
 
-## Skill: deprecated way to propose a change (the `.old` workflow)
-
-An alternative way to offer a fix for review, use only when requested. 
-
-1. Copy the original to a sibling: `cp path/FILE.lisp path/FILE.lisp.old`.
-2. Apply the fix **directly to `FILE.lisp`** (one file at a time — do not
-   batch-patch).
-3. Build and verify (see *build & test*).
-4. **Leave the `.old` file in place.** The user deletes it to approve
-   (equivalent to commit). Do not delete it yourself.
-
 ## Skill: use the pi CL extensions (cl-parens / cl-package-lint / cl-test-matrix)
 
 Three pi extensions support CL development here. They are installed as
@@ -101,7 +90,7 @@ Use this **before** editing source when a test is red or the cause is unclear.
 2. Run it: `sbcl --non-interactive --load /tmp/diagNN.lisp`.
 3. Read the output to pin the **single root cause** (a wrong return type, an
    unbalanced form, a specifier-vs-symbol mismatch, an unnormalized name, …).
-4. Apply the **minimal** fix to source (via *propose a change*), then run the
+4. Apply the **minimal** fix to source, then run the
    **full suite** to confirm the fix and no regression.
 5. If the cause is test-side (a typo / wrong expected value), note it for the
    user rather than editing the test unless asked.

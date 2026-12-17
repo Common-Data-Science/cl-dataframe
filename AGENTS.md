@@ -93,7 +93,7 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   strings-only (symbols error), `row` is renamed to `df-row` (M6), Q2 is
   moot, and the tests/demo/docs are converted. Suite is 197/197 on
   SBCL/ECL/CCL; the conversion is enforced by
-  `naming/strings-only-symbols-rejected`. No `.old` backups are pending.
+  `naming/strings-only-symbols-rejected`.
 
 The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
 obsolete — superseded by the Epic A work and the post-review fix sets.
@@ -149,8 +149,7 @@ can mask source changes. See "Build artifacts" below.
 ## Work done so far
 
 A series of fixes moved the suite from "does not compile" to "76/76 passing, 0
-errored". These are **committed** (working tree clean); no `.old`/`.new` files
-remain.
+errored". These are **committed** (working tree clean).
 
 - **`rbind` build blocker** — the `mapcar` in `rbind`/`cbind`'s
   `concatenate-columns` bound the constant `t` as a lambda parameter; renamed to
@@ -268,13 +267,6 @@ tests. All four are committed.
 
 These are the ground rules established during the build-repair effort. They
 govern how changes are proposed, reviewed, and verified.
-
-**Workflow — the `.old` convention.** To propose a fix: copy the original to
-`NAME.lisp.old`, apply the fix directly to `NAME.lisp`, and leave the `.old`
-file in place. The **user deletes the `.old` file to approve** the change
-(equivalent to "commit"). Do **not** batch-patch multiple files at once, and do
-not delete the `.old` yourself. (This is the same convention as the `.md.old`
-review used for this very document.)
 
 **Scope discipline.**
 - **Fix ERRORED tests before FAILED tests.** A crash/error in a test blocks the
