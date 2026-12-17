@@ -37,8 +37,7 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   "exported-but-undefined" note is resolved. `#:aggregate` is **live** (no
   `#+NIL`; Epic C landed — see Epic C above).
 - **No rewrite work is in flight.** Epic A (through A.5) and Epic C are both
-  landed and committed; the working tree is clean. No `.old` backups are
-  pending.
+  landed and committed; the working tree is clean.
 
 ---
 
@@ -324,7 +323,7 @@ Open questions when it is picked up:
   (SBCL/ECL/CCL/ABCL) before landing; `defgeneric`/`defmethod` is ANSI but
   ECL's and ABCL's CLOS both have sharp edges (the ABCL `make-instance`
   failure is one). *Recommendation: convert verbs one at a time, each verified
-  against the matrix, under the `.old` convention.*
+  against the matrix.*
 
 - *Recommendation for when resumed: F6 first — Epic D (defclass) is the
   foundation and the ABCL fix; Epic F (generic verbs) is the superstructure.
@@ -343,11 +342,6 @@ Open questions when it is picked up:
   (`4b89563`): `AGENTS.md` conventions/Current state, `SKILLS.md` and
   `examples/demo.lisp` all describe/uses the strings-only model; `README.md`
   needed no name call sites.
-- **M4. `.old` review convention.** Per `AGENTS.md`, changes are proposed by
-  writing `NAME.lisp.old` and leaving it for the user to delete on approval.
-  RESOLVED — the `verbs.lisp.old` / `dataframe-tests.lisp.old` from the
-  reverted `aggregate` attempt no longer exist (verified); no `.old` backups
-  are pending.
 - **M5. NA representation for `as-list-of-lists`.** RESOLVED → **Option 2**
   (`2298f71`): the function returns a list of `(VECTOR . NA-MASK)` pairs —
   the vector keeps the type's filler at NA slots and the mask (NIL when the
@@ -383,5 +377,5 @@ Open questions when it is picked up:
 5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
 **Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, F1–F8
-before implementing.** (Q1–Q8, C1–C7, M1–M6 are resolved;
+before implementing.** (Q1–Q8, C1–C7, M1–M3 & M5–M6 are resolved;
 see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)
