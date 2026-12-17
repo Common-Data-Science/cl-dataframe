@@ -5,20 +5,39 @@ Reusable, step-by-step recipes for common tasks in **cl-dataframe**. Read
 status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
->> **Current status:** the suite compiles and runs on **SBCL, ECL and CCL** —
-> **197/197 passing, 0 FAILED, 0 ERRORED** (green). The `cbind` paren bug is
-> fixed (the `setf` now sits inside the inner `let`). Epic A is landed through
-> A.5 (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
+>> **Current status:** the suite compiles and runs on **all four
+> implementations — SBCL, ECL, CCL and ABCL — 197/197 passing, 0 FAILED,
+> 0 ERRORED** (green; version 0.2.0). Epic A is landed through A.5
+> (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
 > 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
-> (`aggregate` re-enabled, 5 tests live). Since the 152/152 baseline, four
-> reviewed change sets landed with regression tests: `17de4d0`
-> (error-report + print-object), `c620b43` (`col-set!` NA-model
-> reconciliation), `c057823` (`rbind` target validation), `2298f71`
-> (lossless NA export + `:na-mask` reconstruction; see ROADMAP M5 and
-> `df-na-demo`). `string-to-symbol` is fully removed from `src/`. **ABCL is
-> broken** at struct construction (`make-instance` has no primary methods);
-> deferred. Verification is on SBCL (reference) + ECL + CCL. See *Current
+> (`aggregate` live, 5 tests); Epic D is landed (`defstruct` → `defclass`,
+> which fixed ABCL — see `ABCL.md`). D-NAMING is landed (strings-only names,
+> `df-row` rename). Since the 152/152 baseline, the reviewed change sets
+> landed with regression tests: `17de4d0` (error-report + print-object),
+> `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
+> validation), `2298f71` (lossless NA export + `:na-mask` reconstruction;
+> see ROADMAP M5 and `df-na-demo`). `string-to-symbol` is fully removed from
+> `src/`. Open epics: Epic F (CLOS verbs — see ROADMAP), Epic B (row labels —
+> parked), Epic E (numeric arrays — placement undecided). See *Current
 > state* / *Build & test status* in `AGENTS.md`.
+
+---
+
+## Working style with the user
+
+Two points govern how you work with the user in this project:
+
+- **Ask questions when you are not sure.** The user likes to help make
+  decisions. When a choice is ambiguous — design, scope, trade-offs, a
+  convention, or anything with more than one defensible answer — present the
+  options with a recommendation and ask before implementing. Do not silently
+  pick a design and proceed; surface the decision instead. Resolving open
+  ROADMAP items (e.g. Epic F's F1–F8) is exactly the kind of question to put
+  to the user, not to answer unilaterally.
+- **Provide long, technical answers.** Do not worry about length. Explain
+  what you did, why, and the reasoning behind it — trade-offs, file/line
+  references, and the relevant code paths — in enough detail that the user
+  can verify and learn from the explanation. Terseness is not a virtue here.
 
 ---
 
@@ -36,7 +55,8 @@ check `pi list` to confirm what is active.
 2. **cl-package-lint** — portability/style gate. Same automatic
    interception, blocking edits that introduce `loop`, `while`,
    `charp`/`single-float-p`, `defstruct` slot options,
-   `make-instance` keyword initargs, or `t`/`nil` bindings. On-demand:
+   `defclass` slot options, `make-instance` keyword initargs, or `t`/`nil`
+   bindings. On-demand:
    use the `cl_lint_package` tool on a file or the whole `src` tree
    before committing.
 3. **cl-test-matrix** — multi-implementation test runner. Use the
@@ -44,7 +64,7 @@ check `pi list` to confirm what is active.
    it purges stale `*.fas`/`*.fasl`, runs `tests/run.lisp` on
    SBCL/ECL/CCL/ABCL, pipes through `tests/fiveam-progress.py`, and
    reports PASS/FAIL/SKIP/TIMEOUT per implementation. Expected today:
-   SBCL/ECL/CCL PASS (197/197), ABCL FAIL (known, deferred).
+   SBCL/ECL/CCL/ABCL PASS (197/197).
    Optional arguments: `project`, `runner`, `parser`, `impls`,
    `clean` (default true), `timeoutMs`.
 4. A blocked edit is **not applied** — fix the reported form and retry;
@@ -57,9 +77,8 @@ check `pi list` to confirm what is active.
 
 1. Remove stale output first: `rm -f src/*.fas src/*.fasl`.
 2. Run the suite on SBCL (primary): `sbcl --non-interactive --load tests/run.lisp`.
-   ECL and CCL are also green: `ecl --load tests/run.lisp`,
-   `ccl64 --load tests/run.lisp`. ABCL is broken at construction
-   (`abcl --load tests/run.lisp`).
+   ECL, CCL and ABCL are also green: `ecl --load tests/run.lisp`,
+   `ccl64 --load tests/run.lisp`, `abcl --load tests/run.lisp`.
 3. Get a compact summary by piping through the parser:
    `sbcl --non-interactive --load tests/run.lisp 2>&1 | python3
    tests/fiveam-progress.py` (add `--ci` / a file arg for CI).
@@ -128,7 +147,7 @@ runs — verify it.
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /
    `col-null-p` and carry the NA mask (see `df-copy-column`,
    `concatenate-columns`).
-4. Build structs with the **no-arg constructor + `setf` on `slot-value`**
+4. Build instances with the **no-arg constructor + `setf` on `slot-value`**
    pattern (`%make-*` helpers); do not use keyword initargs.
 5. Keep it `loop`-free / `while`-free and standard-CL only (see portability
    caveats); never name a variable `t`/`nil`.
@@ -148,13 +167,13 @@ runs — verify it.
 5. If it should be recognized as numeric, add it to `numeric-p-type`.
 6. Add type-inference and coercion tests; run **Skill: build & test**.
 
-## Skill: add a new column field or struct
+## Skill: add a new column field or class
 
-1. Because `defstruct` slot options are **not** portable here, add the slot to
-   the plain `defstruct` and hand-write accessors with `slot-value` / `setf`
-   (mirror the pattern in `column.lisp` / `dataframe.lisp`).
+1. Because slot options are **not** portable here, add the slot to the plain
+   `defclass` and hand-write accessors with `slot-value` / `setf` (mirror the
+   pattern in `column.lisp` / `dataframe.lisp`).
 2. Build it with a no-arg `%make-*` constructor; propagate the new field through
-   every place that constructs the struct (search for the `%make-*` call — e.g.
+   every place that constructs the instance (search for the `%make-*` call — e.g.
    `df-copy-column`, `concatenate-columns`, `rename`, `cbind`).
 3. Export any new public accessors in `src/package.lisp`; add tests.
 

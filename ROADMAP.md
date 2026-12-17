@@ -5,7 +5,7 @@ the user. A "recommendation" is *only* a suggestion to anchor the discussion, no
 an assumption. This file tracks the *design* of future work; the *current build
 state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-**Current base (high level, as of the Epic D landing):**
+**Current base (high level, as of the 0.2.0 release):**
 
 - **Epic A is landed through A.5** (committed: `4c209d8` partial + `493e0be`
   `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
@@ -15,8 +15,8 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   `df-without-columns`, `add-column`, `mutate` and `group-by`. `df-names`
   returns a **list of strings** (D-REPR decided and enforced by the
   `df/names-is-a-list` test).
-- **Epic C is landed** — `aggregate` and its 5 tests are live on SBCL/ECL/CCL
-  (152/152): string-only name-building, per-column `fun` resolution with
+- **Epic C is landed** — `aggregate` and its 5 tests are live on SBCL/ECL/CCL/ABCL
+  (197/197): string-only name-building, per-column `fun` resolution with
   `:mean` default, `reduce`-based custom functions (SBCL `apply` workaround),
   NA-aware type inference in `make-column`, and the `#+NIL` gates dropped.
 - **A.1–A.5 are COMPLETE** — `string-to-symbol` is fully removed from `src/`,

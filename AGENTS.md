@@ -158,7 +158,7 @@ errored". These are **committed** (working tree clean).
 - **`cbind` paren bug** — a missing/extra paren that aborted compilation;
   corrected by hand.
 - **`aggregate`** — re-enabled under Epic C (see *Current state*): the function
-  and its 5 tests are live on SBCL/ECL/CCL (152/152).
+  and its 5 tests are live on SBCL/ECL/CCL/ABCL (197/197).
 - **FiveAM `is` calls** — all rewritten to the correct
   `(is (equal EXPECTED ACTUAL))` signature; paren balance fixed across all 9
   source files.
@@ -277,8 +277,10 @@ govern how changes are proposed, reviewed, and verified.
 - **Fix ERRORED tests before FAILED tests.** A crash/error in a test blocks the
   build or a whole section; assertion mismatches (FAILED) are deferred until the
   build is green.
-- **SBCL only.** ECL is ignored entirely for now; do not chase ECL-specific
-  build failures.
+- **All four implementations are green and in scope.** SBCL remains the
+  reference, but ECL, CCL and ABCL are all verified green (197/197) and are
+  part of the matrix; do not chase ECL/CCL/ABCL-specific build failures in
+  isolation — run the full matrix and report per-implementation results.
 - **Don't re-edit test forms the user fixed.** The user fixes test-side typos
   themselves (e.g. the six keyword-form corrections in
   `dataframe-tests.lisp`). Only touch the test file when explicitly asked
@@ -304,6 +306,23 @@ govern how changes are proposed, reviewed, and verified.
   the full suite to confirm no regression.
 - When a macro is involved, **check the macroexpansion** before trusting it — the
   expansion, not the source, is what runs.
+
+## Working style with the user
+
+Two points govern how you work with the user in this repository:
+
+- **Ask questions when you are not sure.** The user likes to help make
+  decisions. When a choice is ambiguous — design, scope, trade-offs, a
+  convention, or anything with more than one defensible answer — present the
+  options with a recommendation and ask before implementing. Do not silently
+  pick a design and proceed; surface the decision instead. Resolving open
+  ROADMAP items (e.g. Epic F's F1–F8, Epic B's B1–B5, Epic E's E1–E4) is
+  exactly the kind of question to put to the user, not to answer
+  unilaterally.
+- **Provide long, technical answers.** Do not worry about length. Explain
+  what you did, why, and the reasoning behind it — trade-offs, file/line
+  references, and the relevant code paths — in enough detail that the user
+  can verify and learn from the explanation. Terseness is not a virtue here.
 
 ## Common gotchas (hard-won)
 
