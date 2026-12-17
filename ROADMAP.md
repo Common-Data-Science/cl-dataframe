@@ -256,9 +256,79 @@ Open questions when it is picked up:
 - **D3. `loop`/predicate caveats.** Audit the portability rules (no `loop`,
   no `while`, hand-written accessors) for anything that is ABCL-specific
   rather than ECL-specific, so the caveats in `AGENTS.md` stay truthful.
+- **Spike status (done).** The D1 spike has been run; its findings and the
+  verified `defclass` fix direction are recorded in **`ABCL.md`**. D1 is
+  effectively answered — `defclass` + no-arg `make-instance` + `setf`
+  on `slot-value` is the least-invasive pattern, verified green on
+  SBCL/ECL/CCL/ABCL in a standalone spike. D2/D3 remain open.
 - *Recommendation for when resumed: D1 first with a small spike (one struct,
   one constructor form) on `abcl --load tests/run.lisp`, then choose the
   least-invasive pattern that keeps SBCL/ECL/CCL green.*
+
+---
+
+## Epic F — CLOS verbs: generic functions over classes  **(OPEN — scope undecided)**
+
+Motivation: the verbs (`select`, `filter`, `mutate`, …) are plain `defun`s
+that dispatch on a `data-frame` by argument position. Making them **generic
+functions** specialized on the frame *class* would let users extend the verb
+set for their own `data-frame` subclasses (open classes + open methods) — the
+CL-native expression of R's S3/S4 dispatch — and would unify the object model
+with the CLOS that `print.lisp` and the conditions already use.
+
+**Relationship to Epic D.** This epic has two separable layers, and they must
+not be conflated:
+
+1. **Types as classes** (`defstruct` → `defclass`) — `typed-vector`,
+   `column`, `data-frame`, `grouping`. This layer is **already required by
+   Epic D** (the ABCL spike, `ABCL.md`: `defclass` is the verified fix for the
+   `make-instance` failure). It lands regardless of Epic F.
+2. **Verbs as generic functions** (`defun` → `defgeneric` + `defmethod`).
+   This is the genuinely new scope, built *on top of* layer 1.
+
+So Epic F is a superstructure on Epic D's foundation: land Epic D first
+(green matrix), then convert verbs. The public call syntax `(select df "x")`
+is unchanged — generic functions are functions — so this is an *addition* to
+the public surface, not a breaking change (contrast D-NAMING). The 13 public
+verbs: `select`, `drop-columns`, `rename-columns`, `add-column`, `mutate`,
+`filter`, `slice`, `head`, `tail`, `rbind`, `cbind`, `group-by`, `aggregate`.
+
+Open questions when it is picked up:
+- **F1. Scope of genericization.** All 13 public verbs, or a subset?
+  *Recommendation: all 13 — a partial genericization is a confusing
+  half-state.*
+- **F2. Internal helpers.** Do `df-copy-column`, `df-subset-rows`,
+  `concatenate-columns`, `column-from-producer`, `rbind-target-columns` stay
+  plain functions? *Recommendation: yes — not public, no dispatch need, and
+  they are per-row/per-element hot paths where dispatch overhead is wasted.*
+- **F3. Accessors.** `:reader`/`:accessor` slots vs keep the hand-written
+  `slot-value` functions? The hand-written style exists for portability;
+  `:reader` is standard and should be portable, but ECL/ABCL must be
+  verified. *Recommendation: decide after a portability spike.*
+- **F4. Construction.** With `defclass`, `:initarg` + `make-instance` becomes
+  available — keep the `%make-*` no-arg + `setf` pattern, or adopt initargs?
+  (The ECL caveat was about *structs*; initargs on defclass is different —
+  verify.)
+- **F5. Extensibility contract.** Is generic-ness **public API** (document:
+  "users may subclass and add methods") or an **internal implementation
+  detail**? This determines how much documentation/tests around subclassing we
+  owe.
+- **F6. Sequencing vs Epic D.** Does Epic F subsume Epic D, or is Epic D
+  landed first? *Recommendation: land Epic D first (the ABCL fix,
+  independently valuable), then Epic F as a separate epic.*
+- **F7. Dispatch sites.** Do the `rbind`/`filter`/`cbind` internal
+  `typep`/`cond` ladders (`rbind-target-columns`, the function-vs-mask branch
+  in `filter`, the column/cons/sequence branch in `cbind`) become method
+  specialization, or stay as-is inside the methods?
+- **F8. Portability gate.** Every generic verb needs a 4-impl green matrix
+  (SBCL/ECL/CCL/ABCL) before landing; `defgeneric`/`defmethod` is ANSI but
+  ECL's and ABCL's CLOS both have sharp edges (the ABCL `make-instance`
+  failure is one). *Recommendation: convert verbs one at a time, each verified
+  against the matrix, under the `.old` convention.*
+
+- *Recommendation for when resumed: F6 first — Epic D (defclass) is the
+  foundation and the ABCL fix; Epic F (generic verbs) is the superstructure.
+  Resolve F1–F8, then convert one verb at a time.*
 
 ---
 
@@ -306,9 +376,12 @@ Open questions when it is picked up:
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
    gated tests. ✅ DONE.
 3. **Epic D** (ABCL support) — implementation compatibility; independent of
-   the name/label work. ⏸ DEFERRED (named).
-4. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
+   the name/label work. ⏸ DEFERRED (named). Spike findings in `ABCL.md`;
+   D1 answered (defclass).
+4. **Epic F** (CLOS verbs: generic functions over classes) — superstructure
+   on Epic D's defclass foundation. ⏸ OPEN (named).
+5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED.
 
-**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4
+**Awaiting decisions on Q9, Q10, B1–B5, D1–D3, E1–E4, F1–F8
 before implementing.** (Q1–Q8, C1–C7, M1–M6 are resolved;
 see A.1–A.5, Epic C, and D-SCOPE/D-NAMING above.)
