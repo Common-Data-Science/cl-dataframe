@@ -359,6 +359,234 @@ converted to slot options + keyword initargs.
 
 ---
 
+## Epic G — I/O: CSV/TSV read & write  **(OPEN — proposed)**
+
+Motivation: the library has zero input/output. A data frame that cannot be
+read or written to a file is a demo tool, not a data tool. `as-list-of-lists`
+gives an in-memory export, but there is no persistence.
+
+Scope:
+- `write-csv df stream` / `read-csv path` (and `write-tsv` / `read-tsv`) — the
+  R-familiar round trip.
+- NA handling: write missing as `NA` (or empty), read it back as `*na*`. This
+  composes with the existing NA-mask model — no new NA concept.
+- Column typing: infer types from the data (reuse `infer-type`), or accept an
+  explicit `:types` keyword mapping column names → type-spec.
+- Reuse the NA-aware cell renderer (`print-data-frame` renders NA as `"NA"`;
+  the CSV writer should reuse that logic, not duplicate it).
+
+Open questions:
+- **G1. Delimiter.** Comma + quote/escape rules, or minimal no-quote?
+  *Recommendation: standard CSV quoting (RFC 4180-ish), plus a `:quote`/`:escape`
+  option.*
+- **G2. Type inference vs explicit spec.** *Recommendation: infer by default,
+  `:types` keyword for overrides.*
+- **G3. Header row.** Column names as a header line, or optional?
+  *Recommendation: header on by default, `:header nil` to omit.*
+- **G4. Placement.** New public functions in the core package (`write-csv` /
+  `read-csv`), or a separate `io` package? *Recommendation: core package —
+  they are verbs-adjacent, not a separate package.*
+
+---
+
+## Epic H — Structural sharing / views  **(OPEN — proposed)**
+
+Motivation: every row-selection verb (`slice`, `head`, `tail`, `filter`,
+`rbind`) copies **every element of every column** into fresh arrays
+(`df-subset-rows` → `df-copy-column`). For a 100k-row × 10-column frame, a
+single `slice` allocates ~1M elements and ~10 arrays. `select` already shares
+column objects; `rename-columns` shares the data vectors — but the row-selection
+verbs throw that pattern away.
+
+Scope:
+- A **view** representation: a `data-frame` subclass carrying a row-index
+  vector (and the parent's columns). `slice` / `head` / `tail` / `filter`
+  return views; materialization is explicit (`df-materialize`) or happens
+  lazily.
+- Copy-on-modify preserved: a verb that mutates (e.g. `add-column`)
+  materializes first.
+- **CONFIRMED: the view is a `data-frame` subclass** — the Epic F CLOS
+  foundation makes this natural, and it keeps `select` / `filter` / `group-by`
+  composable without a wrapper dance.
+
+Open questions:
+- **H1.** View is a `data-frame` subclass — **CONFIRMED** (user decision).
+- **H2. Grouping.** `grouping-groups` currently keys on integer indices; do
+  groups carry view indices? *Recommendation: groups carry view indices;
+  `aggregate` materializes only the aggregated columns (which are small).*
+- **H3. Materialization trigger.** Explicit `df-materialize`, or automatic when
+  a verb needs real data (e.g. `rbind`)? *Recommendation: explicit
+  `df-materialize` + auto-materialize in `rbind` / `cbind`.*
+
+---
+
+## Epic I — Storage backends: dictionary encoding + compressed columns  **(OPEN — proposed)**
+
+Motivation: columns are single contiguous vectors. Real data has low-cardinality
+string columns (a `group` column with 3 values) and boolean columns (1 bit of
+information per element, stored as a byte-ish vector). This is a storage-level
+inefficiency, not an algorithmic one.
+
+Scope:
+- **Dictionary encoding** for string/categorical columns: store `(dictionary
+  . indices)` where `indices` is a compact integer vector. `col-ref` decodes
+  via the dictionary.
+- **Bit-packed booleans**: `(member t nil)` → a bit vector (1/8 the space).
+- **Optional**: run-length encoding for sorted/repeated data; delta encoding
+  for sorted numeric columns.
+- **CONFIRMED: dictionary encoding is a separate class** — `dictionary-column`
+  (a `column` subclass, or a sibling class with the same public API), not a
+  column-level property. The `column` class stays the plain storage primitive.
+
+Open questions:
+- **I1.** Separate class — **CONFIRMED** (user decision).
+- **I2.** Do views (Epic H) compose with encoding? *Recommendation: a view
+  over a dictionary-encoded column carries the dictionary reference + indices —
+  no decode.*
+- **I3.** Is `col-data` a leaky abstraction here? *Recommendation: keep it
+  returning the decoded vector — it is the documented escape hatch.*
+
+---
+
+## Epic J — Joins: inner / left / right / outer  **(OPEN — proposed)**
+
+Motivation: the library has `rbind` (row-wise stacking) and `cbind` (column-wise
+binding) but no **join** — the single most-requested data-frame verb in R.
+
+Scope:
+- `join df1 df2 :on "key" :how :inner|:left|:right|:outer` — the core verb.
+- Key semantics: exact match on the key column (case-sensitive strings, per
+  D-NAMING).
+- NA policy: rows with NA keys do not match (R's behaviour).
+- Result columns: key + non-key columns from each side, with collision
+  handling (`:suffix` or error).
+
+Open questions:
+- **J1.** Is `join` a new verb or a generalization of `rbind`?
+  *Recommendation: a new `join` verb — `rbind` is vertical stacking, not a match.*
+- **J2.** How does join interact with views (Epic H)?
+  *Recommendation: joins materialize — it is inherently O(n log n) with a hash table.*
+- **J3.** One key or multiple? *Recommendation: `:on` accepts a single key or a list of keys.*
+
+---
+
+## Epic K — Sort / arrange + distinct + count  **(OPEN — proposed)**
+
+Motivation: no verb orders or filters-by-uniqueness. R's `arrange`/`sort`,
+`distinct`, and `count` are core verbs, and they are all absent.
+
+Scope:
+- `arrange df "col"` / `arrange df "col" :desc` — sort by one or more columns
+  (stable, NA-aware).
+- `distinct df "col"` — drop duplicate rows (or duplicates on selected columns).
+- `count df "col"` — per-value row counts (a convenience for `group-by` + `:count`).
+
+Open questions:
+- **K1.** Does `arrange` preserve NA placement or push NAs to the end?
+  *Recommendation: push NAs to the end, R-style.*
+- **K2.** Is `arrange` a view or a materialized frame?
+  *Recommendation: a view — it is just a reordering.*
+
+---
+
+## Epic L — Lazy evaluation / deferred materialization  **(OPEN — proposed)**
+
+Motivation: every verb eagerly allocates new arrays. For pipelines
+(`select |> filter |> mutate |> aggregate`), eager materialization wastes
+allocation on intermediate frames.
+
+Scope:
+- A `lazy-frame` wrapper: verbs compose without materializing; the frame
+  materializes on first access (or via `df-materialize`).
+- Closely related to Epic H (views) — a view is a form of deferred materialization.
+
+Open questions:
+- **L1.** Is lazy evaluation a separate epic or folded into Epic H?
+  *Recommendation: fold into H — a view IS a lazy frame for row selection; full
+  lazy evaluation (including column selection and aggregation) is a larger design.*
+- **L2.** When does materialization happen — on first access, or only on
+  explicit request? *Recommendation: explicit `df-materialize` + auto-materialize
+  in `rbind` / `aggregate`.*
+
+---
+
+## Epic M — Chunked / external storage backend  **(OPEN — proposed, further out)**
+
+Motivation: all columns are single contiguous vectors in memory. Frames larger
+than RAM cannot be handled, and there is no way to stream.
+
+Scope:
+- A `chunked-column`: a list of fixed-size chunks (e.g. 1024 rows each), with the
+  same `column` public API.
+- A `chunked-frame`: the same, over columns.
+- Optional: memory-mapped files or an external format (parquet-like) as a backend.
+
+Open questions:
+- **M1.** Is chunking a column-level property or a separate column class?
+  *Recommendation: separate class — the chunking is a storage detail, not a
+  column property.*
+- **M2.** Does this supersede Epic I (dictionary encoding) or compose with it?
+  *Recommendation: compose — a chunk can be dictionary-encoded.*
+
+---
+
+## Epic N — Statistical metadata  **(OPEN — proposed)**
+
+Motivation: the current `column` class holds name + type + data + NA mask.
+That is the storage primitive — it is the established contract. But real
+statistical data carries metadata the column does not record: coarseness
+(rounding), censoring (left/right/interval), measurement error
+(error-in-variables), and presence/coding for known measurement error.
+
+**Design question (raised by the user): should there be a single class which
+holds data (variable or vector) along with metadata indicating missing data
+flags, coarseness or censoring, and similar statistical metadata — potentially
+indicating presence and coding for known measurement error or
+error-in-variables?**
+
+Recommendation: **yes — a single class (the `column`) that holds data +
+statistical metadata, with the metadata being a composable object attached via
+an optional `:meta` slot.**
+
+- Keep `column` as the storage primitive. Missing flags (the NA mask) are
+  already on it — they are the mechanism for NA handling, not statistical
+  metadata, and must stay.
+- Add a `variable-meta` class holding statistical metadata:
+  - `coarseness` — the rounding quantum (e.g. 0.01 for a measurement rounded
+    to 2 decimals), or NIL.
+  - `censoring` — left/right/interval censoring (e.g. `(:left 5.0)`,
+    `(:right 10.0)`), or NIL.
+  - `measurement-error` — per-value errors or a global error (error-in-variables),
+    or NIL.
+  - `presence-code` — a code for presence (e.g. "missing", "not-measured",
+    "below-detection-limit"), or NIL.
+- The `column` gains an optional `:meta` slot (default NIL) holding a
+  `variable-meta` object. `col-meta` returns it; verbs preserve the meta
+  reference through copy-on-modify.
+- **Out of scope:** error-in-variables as a *model* — the data frame describes
+  data, not computations (D-SCOPE). The metadata records the *known* error
+  (e.g. "this value has ±0.5 error"); it does not model it.
+
+Rejected alternatives:
+- A single `statistical-variable` class that replaces the column — rejected:
+  the column is the established storage primitive and is used in hot paths;
+  replacing it is a breaking change and muddies the frame's column list.
+- A `measured-variable` class that wraps a column + meta — rejected: the frame
+  would hold either a column or a measured-variable (heterogeneous); a `:meta`
+  slot on the column is cleaner and keeps the frame uniform.
+
+Open questions:
+- **N1.** Single class (column + meta slot) vs a separate class —
+  **recommended: column + meta slot** (see above).
+- **N2.** Should the NA mask move into the meta object? *Recommendation: no —
+  the NA mask is the mechanism for NA handling; it must stay on the column.*
+- **N3.** Should `variable-meta` be a class or a plist? *Recommendation: a class
+  — structured and extensible.*
+- **N4.** Do verbs preserve the meta reference or deep-copy it? *Recommendation:
+  preserve the reference (the metadata is immutable); deep-copy on demand.*
+
+---
+
 ## Cross-cutting / meta
 
 - **M1. Release scope.** RESOLVED (via Q8): "columns by string **or** number"
@@ -404,11 +632,25 @@ converted to slot options + keyword initargs.
    on Epic D's defclass foundation. ✅ Landed: all 13 verbs are `defgeneric` +
    `defmethod`; the four classes use slot options + keyword initargs; 200/200
    on SBCL/ECL/CCL/ABCL.
-5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
-6. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
+5. **Epic G** (I/O: CSV/TSV read & write) — the biggest feature gap;
+   self-contained; exercises the existing NA/type machinery. ⏸ OPEN.
+6. **Epic H** (structural sharing / views) — the biggest algorithmic win;
+   view is a `data-frame` subclass (confirmed). ⏸ OPEN.
+7. **Epic J** (joins) — the biggest missing verb; pairs naturally with H. ⏸ OPEN.
+8. **Epic K** (sort/arrange + distinct + count) — cheap, high-value; trivial
+   on top of H. ⏸ OPEN.
+9. **Epic I** (dictionary encoding + compressed columns) — big memory win;
+   dictionary encoding is a separate class (confirmed). ⏸ OPEN.
+10. **Epic L** (lazy evaluation) — fold into H; do not do separately. ⏸ OPEN.
+11. **Epic N** (statistical metadata) — single class (column + meta slot)
+    holding data + statistical metadata; see the design question above. ⏸ OPEN.
+12. **Epic M** (chunked/external storage backend) — further out; needs I + H. ⏸ OPEN.
+13. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
+14. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
 
 **Epic F is landed** — all 13 verbs are generic functions; F1–F8 and Q9/Q10
-are RESOLVED (see the Epic F decision checklist above). B1–B5 and E1–E4 remain
-open but deferred until the corresponding epics are un-parked.
+are RESOLVED (see the Epic F decision checklist above). Epics G–N are proposed
+(see the Epic G–N sections above); B1–B5 and E1–E4 remain open but deferred
+until the corresponding epics are un-parked.
 (Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved; see A.1–A.5, Epic C,
 Epic D, and D-SCOPE/D-NAMING above.)
