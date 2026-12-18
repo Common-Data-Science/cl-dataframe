@@ -791,11 +791,11 @@ as-is."
 
 (test extensibility/subclass-adds-method
   (let* ((base (iris-frame))
-         (df (make-instance 'subclass-marker-frame)))
-    ;; Slot names are not exported; qualify them (the tests already reach
-    ;; into internals with the cl-dataframe:: prefix).
-    (setf (slot-value df 'cl-dataframe::columns) (df-columns base)
-          (slot-value df 'cl-dataframe::names) (df-names base))
+         ;; The subclass inherits the data-frame initargs, so construction
+         ;; is a plain make-instance with keyword initargs.
+         (df (make-instance 'subclass-marker-frame
+                            :columns (df-columns base)
+                            :names (df-names base))))
     (let ((out (select df "HEIGHT")))
       ;; Dispatch went to the subclass method: the marker column is present.
       (is (equal '("HEIGHT" "SUBCLASS") (df-names out)))

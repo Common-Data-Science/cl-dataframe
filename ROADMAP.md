@@ -253,6 +253,9 @@ Resolution:
   + `setf` on `slot-value` (the `%make-*` pattern, unchanged). The spike
   (`ABCL.md`) found ABCL's `make-instance` has no method for `STRUCTURE-OBJECT`;
   `defclass` instances construct normally. Landed in `dcac864`.
+  **Updated by the Epic F spike** (F3/F4): the `%make-*` pattern is superseded —
+  the four classes now use `:reader`/`:accessor`/`:initarg` slot options and
+  keyword initargs (verified on all four impls).
 - **D2. Scope.** RESOLVED → full 197/197 parity on ABCL (achieved; one
   mechanical change, no documented subset).
 - **D3. `loop`/predicate caveats.** RESOLVED → the spike found no ABCL-specific
@@ -263,7 +266,7 @@ Resolution:
 
 ---
 
-## Epic F — CLOS verbs: generic functions over classes  **(first version landed — SBCL-only)**
+## Epic F — CLOS verbs: generic functions over classes  **(landed)**
 
 Motivation: the verbs (`select`, `filter`, `mutate`, …) are plain `defun`s
 that dispatch on a `data-frame` by argument position. Making them **generic
@@ -329,17 +332,17 @@ Open questions when it is picked up:
 
 ### Epic F decision checklist (resolve before implementing)
 
-All items are **RESOLVED** (user-approved 2025, first version): the
-recommendations in the table below were approved as-is. Implementation is
-SBCL-only for now; the 4-impl matrix gate applies once the first version
-lands.
+All items are **RESOLVED**: the recommendations in the table below were
+approved as-is, and the F3/F4 spike (all four impls) confirmed the slot-option
++ keyword-initarg pattern. Implementation is complete: the suite is 200/200
+on SBCL/ECL/CCL/ABCL.
 
 | # | Decision | Recommendation | Evidence / notes |
 |---|----------|----------------|------------------|
 | F1 | Scope of genericization | **RESOLVED: all 13 public verbs** (`select`, `drop-columns`, `rename-columns`, `add-column`, `mutate`, `filter`, `slice`, `head`, `tail`, `rbind`, `cbind`, `group-by`, `aggregate`) — a partial genericization is a confusing half-state. | Public call syntax `(select df "x")` is unchanged. |
 | F2 | Internal helpers | **RESOLVED: stay plain functions** — `df-copy-column`, `df-subset-rows`, `concatenate-columns`, `column-from-producer`, `rbind-target-columns`. Not public, no dispatch need, and per-row/per-element hot paths where dispatch overhead is wasted. | Keeps the conversion focused on the public verb set. |
-| F3 | Accessors | **RESOLVED (SBCL-only for now)** — keep the hand-written `slot-value` accessors. The portability spike could not cover ECL/ABCL for this version; slot options remain off the table until a four-impl spike says otherwise. | Spike evidence: none (SBCL-only); do not adopt slot options blind. |
-| F4 | Construction | **RESOLVED (SBCL-only for now)** — keep the `%make-*` no-arg + `setf` pattern. `:initarg` + `make-instance` is unverified on ECL/ABCL for this version; the pattern stays. | Spike evidence: none (SBCL-only); do not assume. |
+| F3 | Accessors | **RESOLVED (spike, all four impls)** — adopt `:reader`/`:accessor` slot options. Spike verified `:reader`/`:accessor` on SBCL/ECL/CCL/ABCL (all four construct and pass 200/200); the hand-written accessors are gone. | Spike: `/tmp/spike.lisp` — all four impls OK. Auto-generated accessors carry no docstring; important docstrings kept as comments. |
+| F4 | Construction | **RESOLVED (spike, all four impls)** — adopt `:initarg` + `make-instance` with keyword initargs. Spike verified `make-instance` with keyword initargs (including a required initarg) on SBCL/ECL/CCL/ABCL; the `%make-*` helpers are gone. | Spike: `/tmp/spike.lisp` — all four impls OK. |
 | F5 | Extensibility contract | **RESOLVED: public API** — document "users may subclass `data-frame` and add methods" and add a subclass test. The whole point of Epic F is extensibility; an undocumented contract is a footgun. | Documentation + one FiveAM test in `tests/dataframe-tests.lisp`. |
 | F6 | Sequencing vs Epic D | **RESOLVED** — Epic D (defclass) landed first (`dcac864`, ABCL green). Epic F is purely the superstructure. | No further action. |
 | F7 | Dispatch sites | **RESOLVED: stay as-is inside the methods** — the `rbind`/`filter`/`cbind` internal `typep`/`cond` ladders (`rbind-target-columns`, the function-vs-mask branch in `filter`, the column/cons/sequence branch in `cbind`) are internal implementation details, not dispatch points. | Do not over-engineer specialization. |
@@ -349,9 +352,10 @@ lands.
 
 **First concrete step (done):** a proof-of-concept spike — `select` was
 converted to `defgeneric` + `defmethod` (one method, the default frame),
-verified green on SBCL, and the remaining 12 verbs were then converted one
-at a time, each verified on SBCL. The suite is 200/200 on SBCL
-(197 + the F5 subclass test).
+verified green, and the remaining 12 verbs were then converted one at a time,
+each verified. The suite is 200/200 on SBCL/ECL/CCL/ABCL. The F3/F4 spike
+(slot options + keyword initargs) is then done and the four classes were
+converted to slot options + keyword initargs.
 
 ---
 
@@ -397,14 +401,14 @@ at a time, each verified on SBCL. The suite is 200/200 on SBCL
    the name/label work. ✅ DONE (`dcac864`): `defstruct` → `defclass`; ABCL
    197/197. Findings in `ABCL.md`.
 4. **Epic F** (CLOS verbs: generic functions over classes) — superstructure
-   on Epic D's defclass foundation. ✅ First version landed (SBCL-only):
-   all 13 verbs are `defgeneric` + `defmethod`; 200/200 on SBCL.
+   on Epic D's defclass foundation. ✅ Landed: all 13 verbs are `defgeneric` +
+   `defmethod`; the four classes use slot options + keyword initargs; 200/200
+   on SBCL/ECL/CCL/ABCL.
 5. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
 6. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
 
-**Epic F is implemented (first version)** — all 13 verbs are generic
-functions; F1–F8 and Q9/Q10 are RESOLVED (see the Epic F decision checklist
-above). B1–B5 and E1–E4 remain open but deferred until the corresponding
-epics are un-parked.
+**Epic F is landed** — all 13 verbs are generic functions; F1–F8 and Q9/Q10
+are RESOLVED (see the Epic F decision checklist above). B1–B5 and E1–E4 remain
+open but deferred until the corresponding epics are un-parked.
 (Q1–Q8, C1–C7, D1–D3, M1–M3 & M5–M6 are resolved; see A.1–A.5, Epic C,
 Epic D, and D-SCOPE/D-NAMING above.)

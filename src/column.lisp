@@ -5,11 +5,6 @@
 ;;;; vector, R-style). The column is the unit that a data frame is a list
 ;;;; of.
 ;;;;
-;;;; NOTE ON PORTABILITY: the slot options (:accessor, :type, :initform, ...)
-;;;; of DEFSTRUCT are not accepted by every implementation (notably the
-;;;; MacPorts ECL/SBCL builds in this environment), so we use a plain
-;;;; DEFSTRUCT and define accessors by hand with SLOT-VALUE / SETF.
-
 (in-package #:cl-dataframe)
 
 ;;; A missing-value marker, distinct from NIL (which may itself be a value in
@@ -27,31 +22,22 @@ type already rules out NIL.")
 ;;;               length.
 ;;;   NA-MASK   - NIL, or a bit vector the same length as DATA in which a 1
 ;;;               marks an NA position.
-;;; A defclass generates no constructor, so the hand-written (defun make-column
-;;; ...) below cannot collide with one. (The defstruct-era (:constructor nil)
-;;; workaround — ECL crashed at image init on that collision, "Not a valid
-;;; function name" — is no longer needed.) Instances are built with
-;;; (make-instance 'column) plus setf on slot-value (see %make-column).
+;;; Slots use :reader/:accessor/:initarg (verified on SBCL/ECL/CCL/ABCL).
+;;; The generated accessors col-name / col-type / col-data / col-na-mask and
+;;; their initargs :name / :type / :data / :na-mask are the public API.
+;;;
+;;; col-data WARNING (kept as a comment because the auto-generated accessor
+;;; carries no docstring): col-data returns the raw data vector of COL.
+;;; It bypasses the NA mask — positions marked NA still hold the type's
+;;; filler (or a stale value after col-set!), so reading col-data directly
+;;; can observe values that are not the column's logical contents. When NAs
+;;; may be present, go through col-ref / col-null-p instead; the only NA-free
+;;; use is col-data on a column whose NA mask is NIL.
 (defclass column ()
-  ((name)
-   (type)
-   (data)
-   (na-mask)))
-
-;;; Accessors (hand-written, since :accessor is not portable here).
-(defun col-name (c)  (slot-value c 'name))
-(defun (setf col-name) (v c) (setf (slot-value c 'name) v))
-(defun col-type (c)  (slot-value c 'type))
-(defun col-data (c)
-  "Return the raw data vector of COL. WARNING: this bypasses the NA mask —
-positions marked NA still hold the type's filler (or a stale value after
-col-set!), so reading col-data directly can observe values that are not
-the column's logical contents. When NAs may be present, go through
-col-ref / col-null-p instead; the only NA-free use is col-data on a
-column whose NA mask is NIL."
-  (slot-value c 'data))
-(defun col-na-mask (c) (slot-value c 'na-mask))
-(defun (setf col-na-mask) (v c) (setf (slot-value c 'na-mask) v))
+  ((name :accessor col-name :initarg :name)
+   (type :reader col-type :initarg :type)
+   (data :reader col-data :initarg :data)
+   (na-mask :accessor col-na-mask :initarg :na-mask)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Name normalisation
@@ -79,10 +65,6 @@ compatibility is required until 1.0.0). Names are compared case-sensitively
 ;;; Construction
 ;;;
 
-;; The slots are kept plain (no defclass slot options); each instance is
-;; built with a no-arg make-instance plus setf on slot-value (the %make-*
-;; helpers), with hand-written accessors, for portability.
-
 (defun %column-initial-element (element-type)
   "Return a value legal as an element of a vector of ELEMENT-TYPE. Used only
 to fill a freshly allocated vector before the real values are written in; it
@@ -95,16 +77,6 @@ must satisfy the element type, not match any data."
     ((eq element-type 'single-float) 0.0s0)
     ((eq element-type 'double-float) 0.0d0)
     (t 0)))
-
-(defun %make-column (name type data &optional na-mask)
-  "Build a COLUMN with the given NAME, TYPE, DATA vector, and optional
-NA-MASK. No-arg make-instance plus setf on slot-value, as above."
-  (let ((col (make-instance 'column)))
-    (setf (slot-value col 'name) name
-          (slot-value col 'type) type
-          (slot-value col 'data) data
-          (slot-value col 'na-mask) na-mask)
-    col))
 
 (defun %mask-na-p (mask i)
   "Return true when position I of the NA-MASK sequence MASK marks an NA: a
@@ -175,7 +147,11 @@ normalised to a string."
                      (coerce-value x etype))))))
         ;; A column with no NAs does not need a mask at all.
         (let ((any-na (find 1 mask)))
-          (%make-column name spec vec (if any-na mask nil)))))))
+          (make-instance 'column
+                         :name name
+                         :type spec
+                         :data vec
+                         :na-mask (if any-na mask nil)))))))
 
 (defun col-length (col)
   "Return the number of rows in COL."

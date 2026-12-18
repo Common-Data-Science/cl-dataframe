@@ -54,9 +54,12 @@ check `pi list` to confirm what is active.
    edits, or when a compile fails with an `end of file` READ error.
 2. **cl-package-lint** — portability/style gate. Same automatic
    interception, blocking edits that introduce `loop`, `while`,
-   `charp`/`single-float-p`, `defstruct` slot options,
-   `defclass` slot options, `make-instance` keyword initargs, or `t`/`nil`
-   bindings. On-demand:
+   `charp`/`single-float-p`, `defstruct` slot options, or `t`/`nil`
+   bindings. **Note:** the `make-instance` keyword-initargs rule is stale
+   relative to the Epic F spike — `:initarg` + keyword initargs are verified
+   on SBCL/ECL/CCL/ABCL (the suite is 200/200 on all four). The tool may still
+   flag `make-instance` with keyword initargs; that is a false positive —
+   confirm with the suite before "fixing" it. On-demand:
    use the `cl_lint_package` tool on a file or the whole `src` tree
    before committing.
 3. **cl-test-matrix** — multi-implementation test runner. Use the
@@ -147,8 +150,8 @@ runs — verify it.
 3. **Never** read `col-data` directly when NAs are possible; use `col-ref` /
    `col-null-p` and carry the NA mask (see `df-copy-column`,
    `concatenate-columns`).
-4. Build instances with the **no-arg constructor + `setf` on `slot-value`**
-   pattern (`%make-*` helpers); do not use keyword initargs.
+4. Build instances with `make-instance` and keyword initargs (e.g.
+   `(make-instance 'column :name name :type spec :data vec :na-mask mask)`).
 5. Keep it `loop`-free / `while`-free and standard-CL only (see portability
    caveats); never name a variable `t`/`nil`.
 6. Export it in `src/package.lisp` (`:export`), with a one-line docstring.
@@ -169,12 +172,16 @@ runs — verify it.
 
 ## Skill: add a new column field or class
 
-1. Because slot options are **not** portable here, add the slot to the plain
-   `defclass` and hand-write accessors with `slot-value` / `setf` (mirror the
-   pattern in `column.lisp` / `dataframe.lisp`).
-2. Build it with a no-arg `%make-*` constructor; propagate the new field through
-   every place that constructs the instance (search for the `%make-*` call — e.g.
-   `df-copy-column`, `concatenate-columns`, `rename`, `cbind`).
+1. Add the slot to the `defclass` with `:reader`/`:accessor`/`:initarg` slot
+   options (verified on SBCL/ECL/CCL/ABCL) — e.g.
+   `(name :accessor col-name :initarg :name)`. The generated accessors are
+   the public API; keep the important docstrings (e.g. the `col-data` NA-mask
+   warning) as comments, because auto-generated accessors carry no docstring.
+2. Construct the instance with `make-instance` and keyword initargs
+   (e.g. `(make-instance 'column :name name :type spec :data vec :na-mask mask)`);
+   propagate the new field through every place that constructs the instance
+   (search for `make-instance` — e.g. `df-copy-column`, `concatenate-columns`,
+   `rename-columns`, `cbind`).
 3. Export any new public accessors in `src/package.lisp`; add tests.
 
 ## Skill: add a test

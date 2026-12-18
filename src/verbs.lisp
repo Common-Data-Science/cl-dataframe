@@ -68,10 +68,11 @@ type and its NA mask."
         (if (col-null-p col src)
             (setf (aref mask i) 1)
             (setf (aref vec i) (col-ref col src)))))
-    (%make-column (col-name col)
-                  (col-type col)
-                  vec
-                  (if (any-nonzero mask) mask nil))))
+    (make-instance 'column
+                   :name (col-name col)
+                   :type (col-type col)
+                   :data vec
+                   :na-mask (if (any-nonzero mask) mask nil))))
 
 (defun df-with-column (df col)
   "Return DF with COL appended as a new column (copy of the columns list)."
@@ -115,10 +116,11 @@ its columns are not modified."))
    (mapcar #'(lambda (col)
                (let ((nn (find-rename pairs (col-name col))))
                  (if nn
-                     (%make-column nn
-                                   (col-type col)
-                                   (col-data col)
-                                   (col-na-mask col))
+                     (make-instance 'column
+                                   :name nn
+                                   :type (col-type col)
+                                   :data (col-data col)
+                                   :na-mask (col-na-mask col))
                      col)))
            (df-columns df))))
 
@@ -316,10 +318,11 @@ column of length equal to their total length, preserving NAs."
                   (setf (aref mask src) 1)
                   (setf (aref vec src) (col-ref col j)))))
           (incf pos n))))
-    (%make-column name
-                  type
-                  vec
-                  (if (any-nonzero mask) mask nil))))
+    (make-instance 'column
+                   :name name
+                   :type type
+                   :data vec
+                   :na-mask (if (any-nonzero mask) mask nil))))
 
 (defgeneric cbind (df &rest cols)
   (:documentation
@@ -348,28 +351,13 @@ frame; DF and its columns are not modified (copy-on-modify)."))
 ;;; Grouping and aggregation
 ;;;
 
+;;; Slots use :reader/:initarg (verified on SBCL/ECL/CCL/ABCL). The
+;;; generated accessors grouping-keys / grouping-df / grouping-groups and
+;;; the initargs :keys / :df / :groups are the public API.
 (defclass grouping ()
-  ((keys)     ; key column names (strings)
-   (df)
-   (groups))) ; (KEY-VECTOR . ROW-INDICES)
-
-;;; Accessors (hand-written).
-(defun grouping-keys (g) (slot-value g 'keys))
-(defun grouping-df (g) (slot-value g 'df))
-(defun grouping-groups (g) (slot-value g 'groups))
-
-;; The slots are kept plain (no defclass slot options); each instance is
-;; built with a no-arg make-instance plus setf on slot-value (the %make-*
-;; helpers), with hand-written accessors, for portability.
-
-(defun %make-grouping (keys df groups)
-  "Build a GROUPING with the given KEYS, DF, and GROUPS. No-arg
-make-instance plus setf on slot-value, as above."
-  (let ((g (make-instance 'grouping)))
-    (setf (slot-value g 'keys) keys
-          (slot-value g 'df) df
-          (slot-value g 'groups) groups)
-    g))
+  ((keys :reader grouping-keys :initarg :keys)      ; key column names (strings)
+   (df :reader grouping-df :initarg :df)
+   (groups :reader grouping-groups :initarg :groups))) ; (KEY-VECTOR . ROW-INDICES)
 
 (defgeneric group-by (df &rest keys)
   (:documentation
@@ -397,7 +385,10 @@ GROUPING object. Groups are returned in first-seen key order."))
       (dolist (key (nreverse order))
         (let ((val (gethash key groups)))
           (push (cons key (sort (copy-list val) #'<)) out)))
-      (%make-grouping key-names df (nreverse out)))))
+      (make-instance 'grouping
+                     :keys key-names
+                     :df df
+                     :groups (nreverse out)))))
 
 
 ;;; Aggregation primitives ----------------------------------------------------

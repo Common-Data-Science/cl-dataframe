@@ -80,9 +80,12 @@ types through etype-spec, which is not available in this build.)"
 ;;; It does NOT track nulls on its own; null handling lives on the column,
 ;;; where a mask vector records which positions are "NA" (R-style missing).
 
+;; Slots use :reader/:initarg (verified on SBCL/ECL/CCL/ABCL). The generated
+;; accessors tv-data / tv-type and the initargs :data / :element-type are the
+;; public API.
 (defclass typed-vector ()
-  ((data)
-   (element-type)))
+  ((data :reader tv-data :initarg :data)
+   (element-type :reader tv-type :initarg :element-type)))
 
 ;;; Portable character / single-float predicates. The non-standard predicates
 ;;; `charp` and `single-float-p` are not available in every implementation,
@@ -93,19 +96,6 @@ types through etype-spec, which is not available in this build.)"
 
 (defun is-single-float (x)
   (and (floatp x) (typep x 'single-float)))
-
-;;; The slots are kept plain (no defclass slot options); each instance is
-;;; built with a no-arg make-instance plus setf on slot-value (the %make-*
-;;; helpers), with hand-written accessors, for portability. This file's
-;;; typed-vector gets its own helper; the others in their own files.
-
-(defun %make-typed-vector (data element-type)
-  "Build a typed vector holding DATA with the given ELEMENT-TYPE. No-arg
-make-instance plus setf on slot-value, as above."
-  (let ((tv (make-instance 'typed-vector)))
-    (setf (slot-value tv 'data) data
-          (slot-value tv 'element-type) element-type)
-    tv))
 
 (defun %resolve-element-type (type)
   "Return the array element type denoted by TYPE. TYPE may be a type-spec
@@ -134,15 +124,7 @@ every other type. An empty vector is therefore (tv-make :object 0 nil)."
          (v (make-array size :element-type elem
                         :initial-element initial-element
                         :adjustable nil)))
-    (%make-typed-vector v elem)))
-
-(defun tv-data (tv)
-  "Return the underlying vector of a typed vector."
-  (slot-value tv 'data))
-
-(defun tv-type (tv)
-  "Return the declared element type of a typed vector."
-  (slot-value tv 'element-type))
+    (make-instance 'typed-vector :data v :element-type elem)))
 
 (defun tv-length (tv)
   "Return the length (number of elements) of the underlying vector of typed
@@ -259,7 +241,7 @@ Example:
     (dotimes (i len)
       (setf (aref out i)
             (coerce-value-to-spec (aref src i) target)))
-    (%make-typed-vector out elem)))
+    (make-instance 'typed-vector :data out :element-type elem)))
 
 ;;; --------------------------------------------------------------------------
 ;;; Type inference

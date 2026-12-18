@@ -61,14 +61,12 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 
 | Impl  | Binary                 | Result    | Status |
 |-------|------------------------|-----------|--------|
-| SBCL  | `/opt/local/bin/sbcl`  | **200/200** | Green — primary; Epic F first version (13 verbs → `defgeneric`/`defmethod`), verified with `tests/fiveam-progress.py`. |
-| ECL   | `/opt/local/bin/ecl`   | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
-| CCL   | `/opt/local/bin/ccl64` | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
-| ABCL  | `/opt/local/bin/abcl`  | 197/197 (pre-Epic-F) | **Untested** for the Epic F first version — ignored for now. |
+| SBCL  | `/opt/local/bin/sbcl`  | **200/200** | Green — primary; Epic F landed (13 verbs → `defgeneric`/`defmethod` + slot options/keyword initargs), verified with `tests/fiveam-progress.py`. |
+| ECL   | `/opt/local/bin/ecl`   | **200/200** | Green — Epic F landed. |
+| CCL   | `/opt/local/bin/ccl64` | **200/200** | Green — Epic F landed. |
+| ABCL  | `/opt/local/bin/abcl`  | **200/200** | Green — Epic F landed. |
 
-- **SBCL: 0 FAILED, 0 ERRORED (200/200).** ECL/CCL/ABCL are **not tested** for the
-  Epic F first version (SBCL-only, user-approved deviation from the F8 4-impl
-  gate); their last green run was 197/197 pre-Epic-F. Since the
+- **SBCL/ECL/CCL/ABCL: 0 FAILED, 0 ERRORED (200/200).** Since the
   152/152 baseline, four reviewed-and-committed change sets landed (each with
   regression tests, each verified to fail against the pre-change source):
   `17de4d0` (column-length-mismatch report + print-object tag), `c620b43`
@@ -111,10 +109,10 @@ every implementation runs the same way via `--load` (SBCL adds
 `test-ccl` / `test-abcl`; `make` (`test-all`) runs all four and "honestly
 fails" (propagates the first non-zero exit).
 
-> **Status today:** SBCL is green at **200/200** (Epic F first version).
-> ECL/CCL/ABCL are **untested** for that version (SBCL-only, user-approved
-> deviation); their last green run was 197/197 pre-Epic-F. Verification
-> runs on **SBCL** as the reference.
+> **Status today:** SBCL, ECL, CCL and ABCL are all green (**200/200**).
+> Epic F is landed (13 verbs → `defgeneric`/`defmethod` + `:reader`/`:accessor`/`:initarg`
+> slot options + keyword initargs). Verification runs on **SBCL** as the reference;
+> ECL, CCL and ABCL are the other green targets.
 
 Run the full test suite (sets process exit status 0 on success, non-zero on
 failure):
@@ -167,11 +165,14 @@ errored". These are **committed** (working tree clean).
 - **Two build blockers in the type table & construction (Parts 1 & 2):**
   - *Part 1* — the type table returned 2-element lists instead of symbols;
     `(cdr pair)` → `(cadr pair)` in `src/types.lisp`.
-  - *Part 2* — `make-instance` with keyword initargs is rejected on this ECL;
-    every struct is now built with a **no-arg constructor plus `setf` on
-    `slot-value`** (via `%make-*` helpers). This also exposed a
+  - *Part 2* — `make-instance` with keyword initargs was rejected on this
+    ECL (the defstruct era); every struct was built with a **no-arg constructor
+    plus `setf` on `slot-value`** (via `%make-*` helpers). This also exposed a
     `:initial-element` bug for float columns, fixed with a
     `%column-initial-element` helper used at every `make-array` site.
+    **Superseded by the Epic F spike** (see below): with `defclass` +
+    `:initarg`, keyword initargs work on SBCL/ECL/CCL/ABCL, and the
+    `%make-*` helpers are gone.
 - **Name normalization** — `make-column`/`df-column` now normalize frame names
   to symbols via `string-to-symbol` (`column.lisp`), so verbs that compare by
   symbol match names given as strings.
@@ -248,9 +249,10 @@ tests. All four are committed.
 - **Epic D is landed** (`dcac864`) — the four `defstruct`s (`typed-vector`,
   `column`, `data-frame`, `grouping`) are now plain `defclass`es, which fixes
   ABCL (its `make-instance` has no method for `STRUCTURE-OBJECT`); the suite is
-  197/197 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` use `slot-value`; the
-  `(:constructor nil)` workaround is gone. See `ABCL.md`.
-- **Epic F (first version) is landed** — the 13 public verbs (`select`,
+  197/197 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` were hand-written
+  `slot-value` accessors; see Epic F below for the current slot-option pattern.
+  See `ABCL.md`.
+- **Epic F is landed** — the 13 public verbs (`select`,
   `drop-columns`, `rename-columns`, `add-column`, `mutate`, `filter`, `slice`,
   `head`, `tail`, `rbind`, `cbind`, `group-by`, `aggregate`) are now `defgeneric`s
   with default methods on the plain `data-frame` class. Public call syntax is
@@ -258,8 +260,19 @@ tests. All four are committed.
   `concatenate-columns`, `column-from-producer`, `rbind-target-columns`) stay
   plain functions. Extensibility is public API: users may subclass
   `data-frame` and add methods (see `README.md`, and the
-  `extensibility/subclass-adds-method` test). **SBCL-only testing for this
-  version** — the 4-impl matrix gate applies once the first version lands.
+  `extensibility/subclass-adds-method` test). The suite is 200/200 on all four
+  implementations (SBCL/ECL/CCL/ABCL).
+- **Epic F spike — slot options + keyword initargs adopted** (F3/F4 resolved):
+  `:reader`/`:accessor`/`:initarg` slot options and `make-instance` with
+  keyword initargs were verified on SBCL/ECL/CCL/ABCL (all four pass 200/200),
+  so the four classes (`typed-vector`, `column`, `data-frame`, `grouping`) now
+  use slot options and keyword initargs. The hand-written accessors and the
+  `%make-*` no-arg + `setf` helpers are gone; `make-instance` with keyword
+  initargs is the construction pattern. Auto-generated accessors carry no
+  docstring (the `:documentation` slot option is accepted but does not
+  propagate to the accessor functions on any of the four impls), so the
+  important docstrings (e.g. the `col-data` NA-mask warning) are kept as
+  comments.
 - **`tv-length`/`tv-coerce` defined**.
 
 ## Known latent issues (not yet a failing test)
@@ -406,10 +419,11 @@ Two points govern how you work with the user in this repository:
   spaces as two). Caveat: whitespace **inside string literals** *is* significant
   (`"a b"` ≠ `"ab"`) — that affects string content, not token matching.
 - **Do not bind `T` or `NIL` as ordinary variables.** See *Common gotchas*.
-- **Construction style:** build class instances with a **no-arg `make-instance`
-  plus `setf` on `slot-value`** (via the `%make-*` helpers in `types.lisp` /
-  `column.lisp` / `dataframe.lisp` / `verbs.lisp`). Do **not** use keyword
-  initargs — they are rejected on ECL.
+- **Construction style:** build class instances with `make-instance` and
+  keyword initargs (e.g. `(make-instance 'column :name name :type spec
+  :data vec :na-mask mask)`). The four classes use `:reader`/`:accessor`/`:initarg`
+  slot options (verified on SBCL/ECL/CCL/ABCL). Do not reintroduce `%make-*`
+  helpers or no-arg `make-instance` + `setf` on `slot-value`.
 - **Immutability**: verbs return **new** data frames; they must not mutate the
   input frame or its columns. This holds for `cbind` too: it accumulates its
   result in a local list and builds a fresh frame (copy-on-modify), never
@@ -427,12 +441,13 @@ Two points govern how you work with the user in this repository:
 The code targets the MacPorts **ECL** and **SBCL** builds used in this
 environment and deliberately avoids several features:
 
-- **Plain `defclass` slots, hand-written accessors.** The four types
-  (`typed-vector`, `column`, `data-frame`, `grouping`) are plain `defclass`es
-  with **no slot options** (`:accessor`, `:initarg`, `:initform`, …) — those are
-  not verified on every build (ECL/ABCL). Accessors are hand-written with
-  `slot-value` / `setf` (see `column.lisp`, `dataframe.lisp`, `verbs.lisp`). If
-  you add a type, add hand-written accessors too.
+- **`defclass` slot options, generated accessors.** The four types
+  (`typed-vector`, `column`, `data-frame`, `grouping`) use `:reader`/`:accessor`
+  slot options (verified on SBCL/ECL/CCL/ABCL); accessors are auto-generated.
+  Auto-generated accessors carry no docstring — keep the important docstrings
+  (e.g. the `col-data` NA-mask warning) as comments. If you add a type, use
+  `:reader`/`:accessor`/`:initarg` slot options and construct with keyword
+  initargs.
 - **No `loop` macro** (ECL's `loop` is limited; its `when … thereis` is
   rejected). Use standard sequence/list forms (`dotimes`, `dolist`, `mapcar`,
   `reduce`, `maphash`).

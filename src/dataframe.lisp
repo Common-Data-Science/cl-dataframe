@@ -6,20 +6,12 @@
 
 (in-package #:cl-dataframe)
 
+;;; Slots use :accessor/:initarg (verified on SBCL/ECL/CCL/ABCL). The
+;;; generated accessors df-columns / df-names and the initargs :columns /
+;;; :names are the public API.
 (defclass data-frame ()
-  ((columns)
-   (names)))
-
-;; A defclass generates no constructor, so the hand-written (defun
-;; make-data-frame ...) cannot collide with one (the defstruct-era
-;; (:constructor nil) workaround is no longer needed). Instances are built
-;; with (make-instance 'data-frame) plus setf on slot-value.
-
-;;; Accessors (hand-written; :accessor is not portable in this environment).
-(defun df-columns (df) (slot-value df 'columns))
-(defun (setf df-columns) (v df) (setf (slot-value df 'columns) v))
-(defun df-names (df) (slot-value df 'names))
-(defun (setf df-names) (v df) (setf (slot-value df 'names) v))
+  ((columns :accessor df-columns :initarg :columns)
+   (names :accessor df-names :initarg :names)))
 
 ;;; Conditions -----------------------------------------------------------------
 
@@ -71,18 +63,6 @@ same length."
                :lengths (cdr offender)
                :column (car offender))))))
 
-;; The slots are kept plain (no defclass slot options); each instance is
-;; built with a no-arg make-instance plus setf on slot-value (the %make-*
-;; helpers), with hand-written accessors, for portability.
-
-(defun %make-data-frame (columns &optional names)
-  "Build a DATA-FRAME with the given COLUMNS and optional pre-computed
-NAMES. No-arg make-instance plus setf on slot-value, as above."
-  (let ((df (make-instance 'data-frame)))
-    (setf (slot-value df 'columns) columns
-          (slot-value df 'names) names)
-    df))
-
 (defun make-data-frame (columns &optional (names nil names-p))
   "Build a DATA-FRAME from a list of COLUMNs. When NAMES is given it must
 have the same length as COLUMNS; otherwise the columns' own names are
@@ -99,7 +79,7 @@ used. Errors if columns disagree in length."
       (unless (= (length (remove-duplicates norm-names :test 'equal))
                  (length norm-names))
         (error "Duplicate column names: ~{~A~^, ~}" norm-names))
-      (%make-data-frame columns norm-names))))
+      (make-instance 'data-frame :columns columns :names norm-names))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Accessors
