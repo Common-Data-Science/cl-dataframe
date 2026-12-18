@@ -6,19 +6,21 @@ status, the working rules, and the common gotchas. Each skill below is a
 checklist, not prose.
 
 >> **Current status:** the suite compiles and runs on **all four
-> implementations — SBCL, ECL, CCL and ABCL — 197/197 passing, 0 FAILED,
-> 0 ERRORED** (green; version 0.2.0). Epic A is landed through A.5
+> implementations — SBCL, ECL, CCL and ABCL — 200/200 passing, 0 FAILED,
+> 0 ERRORED** (green; version 0.3.0). Epic A is landed through A.5
 > (`coerce-name` + `:test 'equal`, deterministic `group-by` ordering,
 > 0-based positional access in `df-column`/`df-column-p`); Epic C is landed
 > (`aggregate` live, 5 tests); Epic D is landed (`defstruct` → `defclass`,
-> which fixed ABCL — see `ABCL.md`). D-NAMING is landed (strings-only names,
-> `df-row` rename). Since the 152/152 baseline, the reviewed change sets
-> landed with regression tests: `17de4d0` (error-report + print-object),
-> `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind` target
-> validation), `2298f71` (lossless NA export + `:na-mask` reconstruction;
-> see ROADMAP M5 and `df-na-demo`). `string-to-symbol` is fully removed from
-> `src/`. Open epics: Epic F (CLOS verbs — see ROADMAP), Epic B (row labels —
-> parked), Epic E (numeric arrays — placement undecided). See *Current
+> which fixed ABCL — see `ABCL.md`); Epic F is landed (13 verbs →
+> `defgeneric`/`defmethod`, `:reader`/`:accessor`/`:initarg` slot options,
+> keyword-initarg `make-instance` — the CLOS public API is in place).
+> D-NAMING is landed (strings-only names, `df-row` rename). Since the
+> 152/152 baseline, the reviewed change sets landed with regression tests:
+> `17de4d0` (error-report + print-object), `c620b43` (`col-set!` NA-model
+> reconciliation), `c057823` (`rbind` target validation), `2298f71` (lossless
+> NA export + `:na-mask` reconstruction; see ROADMAP M5 and `df-na-demo`).
+> `string-to-symbol` is fully removed from `src/`. Open epics: Epic B (row
+> labels — parked), Epic E (numeric arrays — parked). See *Current
 > state* / *Build & test status* in `AGENTS.md`.
 
 ---
@@ -67,7 +69,7 @@ check `pi list` to confirm what is active.
    it purges stale `*.fas`/`*.fasl`, runs `tests/run.lisp` on
    SBCL/ECL/CCL/ABCL, pipes through `tests/fiveam-progress.py`, and
    reports PASS/FAIL/SKIP/TIMEOUT per implementation. Expected today:
-   SBCL/ECL/CCL/ABCL PASS (197/197).
+   SBCL/ECL/CCL/ABCL PASS (200/200).
    Optional arguments: `project`, `runner`, `parser`, `impls`,
    `clean` (default true), `timeoutMs`.
 4. A blocked edit is **not applied** — fix the reported form and retry;

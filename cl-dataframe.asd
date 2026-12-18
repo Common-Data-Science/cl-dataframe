@@ -5,7 +5,7 @@
 ;;;; (vectors), each addressed by a name.
 
 (defsystem "cl-dataframe"
-  :version "0.2.0"
+  :version "0.3.0"
   :description
   "Columnar, typed-vector data frames for Common Lisp, in the spirit of R
 data frames: an ordered list of equal-length typed columns, each with a

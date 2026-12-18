@@ -5,7 +5,7 @@ the user. A "recommendation" is *only* a suggestion to anchor the discussion, no
 an assumption. This file tracks the *design* of future work; the *current build
 state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
 
-**Current base (high level, as of the 0.2.0 release):**
+**Current base (high level, as of the 0.3.0 release):**
 
 - **Epic A is landed through A.5** (committed: `4c209d8` partial + `493e0be`
   `mutate` + `e25d113` `group-by` + `e2df5c7` deterministic `group-by` ordering +
@@ -24,7 +24,7 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   implementations, and core accessors accept a 0-based integer index
   (`df-column` / `df-column-p`, via the new `column-index-out-of-range`
   condition). See A.1–A.5 below.
-- **Test status:** SBCL, ECL, CCL and ABCL **197/197, 0 FAILED, 0 ERRORED** —
+- **Test status:** SBCL, ECL, CCL and ABCL **200/200, 0 FAILED, 0 ERRORED** —
   green. Since the 152/152 baseline: `17de4d0` (error-report + print-object
   fixes), `c620b43` (`col-set!` NA-model reconciliation), `c057823` (`rbind`
   target validation), `2298f71` (lossless NA export + `:na-mask`
@@ -55,7 +55,7 @@ Lisp package) still open.
 - **D-NAMING — strings only; symbols are out.** Column/frame names are
 **strings**; the lenient symbol coercion (`coerce-name` accepting symbols) is
 a pre-1.0 crutch and should be converted away ("convert hard"). No backwards
-compatibility is required until **1.0.0** (we are at **0.2.0**), so breaking
+compatibility is required until **1.0.0** (we are at **0.3.0**), so breaking
 changes are allowed now. This resolves **Q3** (lenient coercion is a migration
 crutch, not permanent), **M2** (break, don't coerce — the 1.0.0 line is the
 compat boundary), and unblocks **M6** (the `row` → `df-row` rename is now
@@ -346,7 +346,7 @@ on SBCL/ECL/CCL/ABCL.
 | F5 | Extensibility contract | **RESOLVED: public API** — document "users may subclass `data-frame` and add methods" and add a subclass test. The whole point of Epic F is extensibility; an undocumented contract is a footgun. | Documentation + one FiveAM test in `tests/dataframe-tests.lisp`. |
 | F6 | Sequencing vs Epic D | **RESOLVED** — Epic D (defclass) landed first (`dcac864`, ABCL green). Epic F is purely the superstructure. | No further action. |
 | F7 | Dispatch sites | **RESOLVED: stay as-is inside the methods** — the `rbind`/`filter`/`cbind` internal `typep`/`cond` ladders (`rbind-target-columns`, the function-vs-mask branch in `filter`, the column/cons/sequence branch in `cbind`) are internal implementation details, not dispatch points. | Do not over-engineer specialization. |
-| F8 | Portability gate | **RESOLVED (deviation, user-approved)** — convert one verb at a time, each verified before landing, **SBCL-only testing** for the first version (the other three impls are ignored). The 4-impl matrix gate applies once the first version lands. | Start with `select` as the proof-of-concept. |
+| F8 | Portability gate | **RESOLVED** — convert one verb at a time, each verified before landing. The 4-impl matrix is green (200/200 on SBCL/ECL/CCL/ABCL). | Start with `select` as the proof-of-concept. |
 | Q9 | Print header format | **RESOLVED: keep `"NAME (TYPE)"`** — no upcasing, no format change. | Current code already matches; no change needed. |
 | Q10 | Fixture name casing | **RESOLVED: keep the keyword fixture** `(:name :group :height)` — no change. | Current code already matches; no change needed. |
 
@@ -365,7 +365,7 @@ converted to slot options + keyword initargs.
   ships as one release; positional access is kept in Epic A for the core
   `df-column` accessors. Wider verb coverage can be a follow-on.
 - **M2. Backward-compat policy.** RESOLVED → break, don't coerce: no backwards
-  compatibility is required until 1.0.0 (we are at 0.2.0). See D-NAMING.
+  compatibility is required until 1.0.0 (we are at 0.3.0). See D-NAMING.
 - **M3. Documentation.** RESOLVED → done with the D-NAMING conversion
   (`4b89563`): `AGENTS.md` conventions/Current state, `SKILLS.md` and
   `examples/demo.lisp` all describe/uses the strings-only model; `README.md`

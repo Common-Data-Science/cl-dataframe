@@ -16,7 +16,7 @@ spirit of R data frames: an ordered list of equal-length *typed columns*
 - Build tool: **ASDF** via **Quicklisp**.
 - Test framework: **FiveAM** (version `fiveam-20241012-git`, package
   `IT.BESE.FIVEAM`).
-- License: MIT. Version: `0.2.0` (see `cl-dataframe.asd`).
+- License: MIT. Version: `0.3.0` (see `cl-dataframe.asd`).
 - No external dependencies; `:depends-on ()` for the main system,
   `("cl-dataframe" "fiveam")` for the test system.
 
@@ -88,7 +88,7 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
 - **ABCL is green (Epic D landed, `dcac864`).** The four `defstruct`s are now
   plain `defclass`es. ABCL's `make-instance` has no method for
   `STRUCTURE-OBJECT`, so the old structs could not be instantiated (38/84);
-  with `defclass` they construct normally — 197/197. See `ABCL.md`.
+  with `defclass` they construct normally — 200/200. See `ABCL.md`.
 - **D-NAMING conversion is landed** (this change set): `coerce-name` is
   strings-only (symbols error), `row` is renamed to `df-row` (M6), Q2 is
   moot, and the tests/demo/docs are converted. Suite is 197/197 on
@@ -249,7 +249,7 @@ tests. All four are committed.
 - **Epic D is landed** (`dcac864`) — the four `defstruct`s (`typed-vector`,
   `column`, `data-frame`, `grouping`) are now plain `defclass`es, which fixes
   ABCL (its `make-instance` has no method for `STRUCTURE-OBJECT`); the suite is
-  197/197 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` were hand-written
+  200/200 on SBCL/ECL/CCL/ABCL. `tv-data`/`tv-type` were hand-written
   `slot-value` accessors; see Epic F below for the current slot-option pattern.
   See `ABCL.md`.
 - **Epic F is landed** — the 13 public verbs (`select`,
@@ -302,7 +302,7 @@ govern how changes are proposed, reviewed, and verified.
   build or a whole section; assertion mismatches (FAILED) are deferred until the
   build is green.
 - **All four implementations are green and in scope.** SBCL remains the
-  reference, but ECL, CCL and ABCL are all verified green (197/197) and are
+  reference, but ECL, CCL and ABCL are all verified green (200/200) and are
   part of the matrix; do not chase ECL/CCL/ABCL-specific build failures in
   isolation — run the full matrix and report per-implementation results.
 - **Don't re-edit test forms the user fixed.** The user fixes test-side typos
@@ -403,7 +403,7 @@ Two points govern how you work with the user in this repository:
 - **Frame names are STRINGS ONLY** (decision **D-NAMING**, ROADMAP): a string
   passes through `coerce-name` unchanged (idempotent); a symbol or anything
   else **errors** — the pre-1.0 lenient symbol coercion has been removed (no
-  backwards compatibility is required until 1.0.0; we are at 0.2.0). Names are
+  backwards compatibility is required until 1.0.0; we are at 0.3.0). Names are
   compared **case-sensitively** with `:test 'equal`.
   `make-column`, `df-column`, `make-data-frame`, `rename-columns`,
   `df-without-columns`, `add-column`, `mutate`, `group-by` and `aggregate` all
