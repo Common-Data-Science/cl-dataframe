@@ -621,6 +621,9 @@ Open questions:
 ---
 
 ### Suggested order (recommendation, not a decision)
+
+*Reviewed 2026-12-19: reordered to G → H → K → J → I → N → M (Epic L folded into H; Epic K moved ahead of J since it is cheap and depends on H).*
+
 1. **Epic A** (column names → strings; lenient; case-sensitive; core numeric
    access) — the foundation. ✅ DONE.
 2. **Epic C** (`aggregate`, redone on the string-name model) — unblocks the 5
@@ -635,16 +638,21 @@ Open questions:
 5. **Epic G** (I/O: CSV/TSV read & write) — the biggest feature gap;
    self-contained; exercises the existing NA/type machinery. ⏸ OPEN.
 6. **Epic H** (structural sharing / views) — the biggest algorithmic win;
-   view is a `data-frame` subclass (confirmed). ⏸ OPEN.
-7. **Epic J** (joins) — the biggest missing verb; pairs naturally with H. ⏸ OPEN.
-8. **Epic K** (sort/arrange + distinct + count) — cheap, high-value; trivial
-   on top of H. ⏸ OPEN.
+   view is a `data-frame` subclass (confirmed). Foundation for K/I/M; biggest
+   refactor — done one-verb-at-a-time with the 4-impl matrix green. ⏸ OPEN.
+7. **Epic K** (sort/arrange + distinct + count) — cheap, high-value; trivial
+   on top of H; also validates the view design before J leans on it. ⏸ OPEN.
+8. **Epic J** (joins) — the biggest missing verb; materializes (J2); does
+   not depend on H, but comes after K so the view design is proven. ⏸ OPEN.
 9. **Epic I** (dictionary encoding + compressed columns) — big memory win;
-   dictionary encoding is a separate class (confirmed). ⏸ OPEN.
-10. **Epic L** (lazy evaluation) — fold into H; do not do separately. ⏸ OPEN.
-11. **Epic N** (statistical metadata) — single class (column + meta slot)
-    holding data + statistical metadata; see the design question above. ⏸ OPEN.
-12. **Epic M** (chunked/external storage backend) — further out; needs I + H. ⏸ OPEN.
+   dictionary encoding is a separate class (confirmed); depends on H
+   (views compose with encoding, I2). ⏸ OPEN.
+10. **Epic N** (statistical metadata) — single class (column + meta slot)
+    holding data + statistical metadata; see the design question above.
+    Orthogonal to H/I/J/K; deferred behind the structural work. ⏸ OPEN.
+11. **Epic M** (chunked/external storage backend) — further out; needs I + H. ⏸ OPEN.
+12. **Epic L** (lazy evaluation) — **not a separate step**: fold into H
+    (a view IS a lazy frame for row selection; L1/L2 are H sub-questions).
 13. **Epic B** (row labels) — later, separate release(s). ⏸ PARKED (confirmed).
 14. **Epic E** (data frame → numerical arrays) — ⏸ PARKED (user decision).
 
