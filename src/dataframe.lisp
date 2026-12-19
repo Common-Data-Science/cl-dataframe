@@ -90,8 +90,8 @@ used. Errors if columns disagree in length."
   (df-names df))
 
 (defun df-column-p (df name)
-  "Return the column of DF at NAME (a symbol, string, or 0-based integer
-index), or NIL if absent. Names are compared case-sensitively."
+  "Return the column of DF at NAME (a string, or a 0-based integer index),
+or NIL if absent. Names are compared case-sensitively."
   (cond ((integerp name)
          (and (>= name 0)
               (nth name (df-columns df))))
@@ -102,9 +102,9 @@ index), or NIL if absent. Names are compared case-sensitively."
              (nth idx (df-columns df)))))))
 
 (defun df-column (df name)
-  "Return the column of DF at NAME (a symbol, string, or 0-based integer
-index). Errors (UNKNOWN-COLUMN) if absent by name; (COLUMN-INDEX-OUT-OF-RANGE)
-if the index is negative or out of range."
+  "Return the column of DF at NAME (a string, or a 0-based integer index).
+Errors (UNKNOWN-COLUMN) if absent by name; (COLUMN-INDEX-OUT-OF-RANGE) if
+the index is negative or out of range."
   (let ((col (df-column-p df name)))
     (if col
         col

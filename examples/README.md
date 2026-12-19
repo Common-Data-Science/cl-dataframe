@@ -4,7 +4,8 @@ A short tour of the main verbs, run via the `Makefile` in this directory.
 
 ## Prerequisites
 
-- A Lisp implementation — **SBCL** or **ECL**.
+- A Lisp implementation — **SBCL**, **ECL** or **CCL** (the `make demo`
+  target runs all three; ABCL is not wired into the demo Makefile).
 - [Quicklisp](https://www.quicklisp.org/) set up for your Lisp
   (`~/quicklisp/setup.lisp` is detected automatically).
 

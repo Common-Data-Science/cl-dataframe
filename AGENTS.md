@@ -91,8 +91,8 @@ The suite **compiles and runs** on multiple implementations. Latest full runs
   with `defclass` they construct normally — 200/200. See `ABCL.md`.
 - **D-NAMING conversion is landed** (this change set): `coerce-name` is
   strings-only (symbols error), `row` is renamed to `df-row` (M6), Q2 is
-  moot, and the tests/demo/docs are converted. Suite is 197/197 on
-  SBCL/ECL/CCL; the conversion is enforced by
+  moot, and the tests/demo/docs are converted. Suite is 200/200 on
+  SBCL/ECL/CCL/ABCL; the conversion is enforced by
   `naming/strings-only-symbols-rejected`.
 
 The earlier "76/76, 0 errored", "129/129", and "69/73, 4 FAILED" statuses are
@@ -157,7 +157,7 @@ errored". These are **committed** (working tree clean).
 - **`cbind` paren bug** — a missing/extra paren that aborted compilation;
   corrected by hand.
 - **`aggregate`** — re-enabled under Epic C (see *Current state*): the function
-  and its 5 tests are live on SBCL/ECL/CCL/ABCL (197/197).
+  and its 5 tests are live on SBCL/ECL/CCL/ABCL (200/200).
 - **FiveAM `is` calls** — all rewritten to the correct
   `(is (equal EXPECTED ACTUAL))` signature; paren balance fixed across all 9
   source files.
@@ -280,7 +280,7 @@ tests. All four are committed.
 - **`cbind` paren bug — RESOLVED.** The `setf` now sits inside the inner `let`
   and the stray `)` was dropped; `cbind` builds a new frame correctly (3-col
   result from a 2-col frame + 1 new column, input untouched). The `cbind` test
-  passes (suite 129/129 at the time; 197/197 now).
+  passes (suite 129/129 at the time; 200/200 now).
 - **`mutate` / `group-by` name migration — RESOLVED.** Both now use
   `coerce-name` + `:test 'equal` (commits `493e0be`, `e25d113`); the
   `mutate/replace` and `mutate/add-and-replace` errors are fixed. The
@@ -387,8 +387,9 @@ Two points govern how you work with the user in this repository:
   explicit stream instead — `(make-string-output-stream)` +
   `get-output-stream-string` — and pass the stream explicitly to
   `print`/`princ`/`print-data-frame` (this is what the print tests do).
-- **No `while`, no `loop`, no `t`-in-lambda-list, no `defclass` slot options**
-  (see *Portability caveats*).
+- **No `while`, no `loop`, no `t`-in-lambda-list** (see *Portability
+  caveats*). `:reader`/`:accessor`/`:initarg` slot options are fine — verified
+  on SBCL/ECL/CCL/ABCL.
 
 ## Coding conventions
 

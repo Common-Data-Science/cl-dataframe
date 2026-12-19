@@ -14,10 +14,10 @@ warning at startup on this Java; it does not affect results.)
 
 | Impl | Suite | Notes |
 |------|-------|-------|
-| SBCL | 197/197 green | primary |
-| ECL  | 197/197 green | |
-| CCL  | 197/197 green | |
-| ABCL | 197/197 green | **fixed by Epic D** (`dcac864`): `defstruct` → `defclass` |
+| SBCL | 200/200 green | primary |
+| ECL  | 200/200 green | |
+| CCL  | 200/200 green | |
+| ABCL | 200/200 green | **fixed by Epic D** (`dcac864`): `defstruct` → `defclass` |
 
 Before the fix, ABCL was **41/101** — 60 tests ERRORED, not 60 bugs but one
 construction failure reproduced at every site that builds a struct. The
@@ -52,16 +52,17 @@ No primary methods for the generic function #<STANDARD-GENERIC-FUNCTION MAKE-INS
 
 (`subtypep` confirms a structure class is **not** a `standard-class`.)
 
-Every `%make-*` helper in `src/` builds instances with the no-arg
+Every `%make-*` helper in `src/` (pre-Epic F) built instances with the no-arg
 `(make-instance 'column)` + `setf`-on-`slot-value` pattern; that
-`make-instance` call is exactly where all 60 tests die. The structs themselves
+`make-instance` call is exactly where all 60 tests died. (The helpers are gone
+since Epic F; instances are built with keyword initargs.) The structs themselves
 (`defstruct` forms) load fine on ABCL — only instantiation fails.
 
 ## What was tested (spike matrix)
 
 | Pattern | ABCL 1.9.2 | SBCL / ECL / CCL |
 |---------|-----------|------------------|
-| `defstruct` + no-arg `make-instance` + `setf slot-value` (current) | ❌ "No primary methods" | ✅ (current, 197/197) |
+| `defstruct` + no-arg `make-instance` + `setf slot-value` (current) | ❌ "No primary methods" | ✅ (current, 200/200) |
 | `defstruct` + generated positional constructor (`make-baz`) | ✅ | ✅ |
 | `defstruct` + named constructor `(:constructor %mk (x))` | ❌ "Malformed property list" | ✅ |
 | `defstruct` + `(:constructor nil)` (current `column`/`data-frame`) | ✅ loads | ✅ (current) |
@@ -107,16 +108,18 @@ least-invasive pattern:
 ### Verification status (resolved by the implementation)
 
 - The implementation used **plain `defclass` slots** (no `:accessor`/`:initarg`/
-  `:initform`), so the unverified-slot-options question is moot — the conversion
-  sidesteps them entirely. (`AGENTS.md` records the plain-slots convention.)
-- The full suite has been run against the converted source: **197/197 on
-  SBCL, ECL, CCL and ABCL** (`dcac864`).
+  `:initform`), so the unverified-slot-options question was moot at the time —
+  the conversion sidestepped it entirely. **Superseded by Epic F**: the four
+  classes now use `:reader`/`:accessor`/`:initarg` slot options and keyword
+  initargs (verified on all four impls; the `%make-*` helpers are gone).
+- The full suite has been run against the converted source: **200/200 on
+  SBCL, ECL, CCL and ABCL** (`dcac864`; 200/200 after Epic F).
 
 ## Open questions carried from ROADMAP (Epic D) — all resolved
 
 - **D1. Construction strategy.** RESOLVED → `defclass` + no-arg `make-instance`
   + `setf slot-value` (see above); implemented in `dcac864`, green matrix.
-- **D2. Scope.** RESOLVED → full 197/197 parity on ABCL (achieved; one
+- **D2. Scope.** RESOLVED → full 200/200 parity on ABCL (achieved; one
   mechanical change, no subset).
 - **D3. `loop`/predicate caveats.** RESOLVED → the spike found no ABCL-specific
   violation beyond `make-instance`; `AGENTS.md` caveats updated for the

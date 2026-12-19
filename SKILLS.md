@@ -19,9 +19,12 @@ checklist, not prose.
 > `17de4d0` (error-report + print-object), `c620b43` (`col-set!` NA-model
 > reconciliation), `c057823` (`rbind` target validation), `2298f71` (lossless
 > NA export + `:na-mask` reconstruction; see ROADMAP M5 and `df-na-demo`).
-> `string-to-symbol` is fully removed from `src/`. Open epics: Epic B (row
-> labels — parked), Epic E (numeric arrays — parked). See *Current
-> state* / *Build & test status* in `AGENTS.md`.
+> `string-to-symbol` is fully removed from `src/`. Open epics (proposed,
+> see `ROADMAP.md`): Epic G (I/O), Epic H (views), Epic I (dictionary
+> encoding), Epic J (joins), Epic K (sort/distinct/count), Epic N (statistical
+> metadata), Epic M (chunked storage). Epics B (row labels) and Epic E
+> (numeric arrays) are parked. See *Current state* / *Build & test status*
+> in `AGENTS.md`.
 
 ---
 
@@ -56,8 +59,8 @@ check `pi list` to confirm what is active.
    edits, or when a compile fails with an `end of file` READ error.
 2. **cl-package-lint** — portability/style gate. Same automatic
    interception, blocking edits that introduce `loop`, `while`,
-   `charp`/`single-float-p`, `defstruct` slot options, or `t`/`nil`
-   bindings. **Note:** the `make-instance` keyword-initargs rule is stale
+   `charp`/`single-float-p`, `defstruct` (fully removed — the four classes
+   are `defclass`es), or `t`/`nil` bindings. **Note:** the `make-instance` keyword-initargs rule is stale
    relative to the Epic F spike — `:initarg` + keyword initargs are verified
    on SBCL/ECL/CCL/ABCL (the suite is 200/200 on all four). The tool may still
    flag `make-instance` with keyword initargs; that is a false positive —

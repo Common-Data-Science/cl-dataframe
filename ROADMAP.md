@@ -16,7 +16,7 @@ state* lives in `AGENTS.md` (*Current state* / *Build & test status*).
   returns a **list of strings** (D-REPR decided and enforced by the
   `df/names-is-a-list` test).
 - **Epic C is landed** — `aggregate` and its 5 tests are live on SBCL/ECL/CCL/ABCL
-  (197/197): string-only name-building, per-column `fun` resolution with
+  (200/200): string-only name-building, per-column `fun` resolution with
   `:mean` default, `reduce`-based custom functions (SBCL `apply` workaround),
   NA-aware type inference in `make-column`, and the `#+NIL` gates dropped.
 - **A.1–A.5 are COMPLETE** — `string-to-symbol` is fully removed from `src/`,
@@ -215,7 +215,7 @@ top of the Epic A model, where name-building simplifies to
   naming helper is `agg-token` (replacing `fun-name`).
 - **C7. Re-enable.** RESOLVED → the `#+NIL` is dropped from `aggregate` and
   from all 5 tests; the suite was green on SBCL/ECL/CCL at the time (152/152;
-  197/197 now).
+  200/200 now).
 
 ---
 
@@ -244,7 +244,7 @@ DECIDED: ABCL support is named **Epic D**. **LANDED (`dcac864`):** the four
 `defstruct`s (`typed-vector`, `column`, `data-frame`, `grouping`) are now plain
 `defclass`es. ABCL's `make-instance` has no method for `STRUCTURE-OBJECT`, so
 the old structs could not be instantiated (the suite was **38/84**); with
-`defclass` they construct normally and the suite is **197/197** on
+`defclass` they construct normally and the suite is **200/200** on
 SBCL/ECL/CCL/ABCL. This was an implementation-compatibility epic, not a
 feature epic. Root cause + spike: `ABCL.md`.
 
@@ -256,7 +256,7 @@ Resolution:
   **Updated by the Epic F spike** (F3/F4): the `%make-*` pattern is superseded —
   the four classes now use `:reader`/`:accessor`/`:initarg` slot options and
   keyword initargs (verified on all four impls).
-- **D2. Scope.** RESOLVED → full 197/197 parity on ABCL (achieved; one
+- **D2. Scope.** RESOLVED → full 200/200 parity on ABCL (achieved; one
   mechanical change, no documented subset).
 - **D3. `loop`/predicate caveats.** RESOLVED → the spike found no ABCL-specific
   violation beyond `make-instance`; the `AGENTS.md` portability caveats are
@@ -627,7 +627,7 @@ Open questions:
    gated tests. ✅ DONE.
 3. **Epic D** (ABCL support) — implementation compatibility; independent of
    the name/label work. ✅ DONE (`dcac864`): `defstruct` → `defclass`; ABCL
-   197/197. Findings in `ABCL.md`.
+   200/200. Findings in `ABCL.md`.
 4. **Epic F** (CLOS verbs: generic functions over classes) — superstructure
    on Epic D's defclass foundation. ✅ Landed: all 13 verbs are `defgeneric` +
    `defmethod`; the four classes use slot options + keyword initargs; 200/200

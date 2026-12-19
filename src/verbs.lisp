@@ -33,8 +33,8 @@
 
 (defun find-rename (pairs nm)
   "Given a flat (OLD NEW OLD NEW ...) list PAIRS, return the new name for NM
-(a name), or NIL if NM is not renamed. OLD/NEW may be symbols or strings; names
-are compared case-sensitively (:test 'equal)."
+(a string), or NIL if NM is not renamed. OLD/NEW are strings; names are
+compared case-sensitively (:test 'equal)."
   (do ((p pairs (cddr p)))
       ((null p) nil)
     (let* ((old (coerce-name (car p)))
@@ -93,7 +93,7 @@ type and its NA mask."
 (defgeneric select (df &rest names)
   (:documentation
    "Return a new frame containing only the named columns of DF, in the order
-given. Names may be symbols or strings."))
+given. Names are strings."))
 
 (defmethod select ((df data-frame) &rest names)
   (make-data-frame (mapcar #'(lambda (nm) (df-column df nm)) names)))
@@ -108,8 +108,8 @@ given. Names may be symbols or strings."))
 (defgeneric rename-columns (df &rest pairs)
   (:documentation
    "Rename columns in DF. PAIRS is a flat list (OLD NEW OLD NEW ...); each OLD
-and NEW may be a symbol or a string. Returns a new frame; the input frame and
-its columns are not modified."))
+and NEW is a string. Returns a new frame; the input frame and its columns are
+not modified."))
 
 (defmethod rename-columns ((df data-frame) &rest pairs)
   (make-data-frame
